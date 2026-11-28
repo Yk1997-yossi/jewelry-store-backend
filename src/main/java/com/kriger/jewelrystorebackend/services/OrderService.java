@@ -13,7 +13,7 @@ import com.kriger.jewelrystorebackend.models.OrderItem;
 import com.kriger.jewelrystorebackend.models.Product;
 import com.kriger.jewelrystorebackend.models.ProductVariant;
 import com.kriger.jewelrystorebackend.models.ShoppingCart;
-import com.kriger.jewelrystorebackend.responses.ProductVariantResponse;
+import com.kriger.jewelrystorebackend.responses.OrderResponse;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -38,21 +38,21 @@ public class OrderService {
         this.productDAO = productDAO;
     }
 
-    public ProductVariantResponse.OrderResponse createOrder(String email, Long addressId){
+    public OrderResponse createOrder(String email,Long addressId){
         Customer customer = this.customerDAO.getCustomerByEmail(email);
         if(customer == null)
-            return new ProductVariantResponse.OrderResponse(false,CUSTOMER_NOT_FOUND,null);
+            return new OrderResponse(false,CUSTOMER_NOT_FOUND,null);
 
         if(addressId == null || addressId <= 0)
-            return new ProductVariantResponse.OrderResponse(false,ADDRESS_NOT_FOUND,null);
+            return new OrderResponse(false,ADDRESS_NOT_FOUND,null);
 
         Address address = this.addressDAO.getAddressByIdAndCustomerId(addressId,customer.getId());
         if(address == null)
-            return new ProductVariantResponse.OrderResponse(false,ADDRESS_NOT_FOUND,null);
+            return new OrderResponse(false,ADDRESS_NOT_FOUND,null);
 
         ShoppingCart shoppingCart = this.shoppingCartDAO.getShoppingCartByCustomerId(customer.getId());
         if(shoppingCart == null || shoppingCart.getItems() == null || shoppingCart.getItems().isEmpty())
-            return new ProductVariantResponse.OrderResponse(false,ORDER_CART_EMPTY,null);
+            return new OrderResponse(false,ORDER_CART_EMPTY,null);
 
         Order order = new Order();
         order.setCustomer(customer);
@@ -62,15 +62,15 @@ public class OrderService {
 
         for(CartItem cartItem : shoppingCart.getItems()){
             if(cartItem == null || cartItem.getQuantity() <= 0)
-                return new ProductVariantResponse.OrderResponse(false,INVALID_ORDER_ITEM,null);
+                return new OrderResponse(false,INVALID_ORDER_ITEM,null);
 
             ProductVariant variant = cartItem.getVariant();
             if(variant == null || variant.getId() == null || variant.getProductId() == null || variant.getPrice() == null || variant.getPrice().signum() < 0)
-                return new ProductVariantResponse.OrderResponse(false,INVALID_ORDER_ITEM,null);
+                return new OrderResponse(false,INVALID_ORDER_ITEM,null);
 
             Product product = this.productDAO.getProductById(variant.getProductId());
             if(product == null || !Boolean.TRUE.equals(product.getIsActive()))
-                return new ProductVariantResponse.OrderResponse(false,ORDER_PRODUCT_UNAVAILABLE,null);
+                return new OrderResponse(false,ORDER_PRODUCT_UNAVAILABLE,null);
 
             OrderItem orderItem = new OrderItem();
             orderItem.setVariant(variant);
@@ -90,9 +90,9 @@ public class OrderService {
 
         Long orderId = this.orderDAO.createOrder(order);
         if(orderId == null)
-            return new ProductVariantResponse.OrderResponse(false,ORDER_CREATE_FAILED,null);
+            return new OrderResponse(false,ORDER_CREATE_FAILED,null);
 
-        return new ProductVariantResponse.OrderResponse(true,null,orderId);
+        return new OrderResponse(true,null,orderId);
     }
 
     private String buildShippingAddress(Address address){
