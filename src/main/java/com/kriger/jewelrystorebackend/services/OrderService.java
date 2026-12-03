@@ -13,10 +13,13 @@ import com.kriger.jewelrystorebackend.models.OrderItem;
 import com.kriger.jewelrystorebackend.models.Product;
 import com.kriger.jewelrystorebackend.models.ProductVariant;
 import com.kriger.jewelrystorebackend.models.ShoppingCart;
+import com.kriger.jewelrystorebackend.responses.BasicResponse;
 import com.kriger.jewelrystorebackend.responses.OrderResponse;
+import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.util.Locale;
 
 import static com.kriger.jewelrystorebackend.errors.AddressErrors.ADDRESS_NOT_FOUND;
 import static com.kriger.jewelrystorebackend.errors.CustomerErrors.CUSTOMER_NOT_FOUND;
@@ -38,13 +41,26 @@ public class OrderService {
         this.productDAO = productDAO;
     }
 
-    public OrderResponse createOrder(String email,Long addressId){
+    public OrderResponse createOrder(String email,Long addressId,String idempotencyKey){
+        if(idempotencyKey == null || !idempotencyKey.matches("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"))
+            return new OrderResponse(false,INVALID_ORDER_REQUEST_KEY,null);
+
+        idempotencyKey = idempotencyKey.toLowerCase(Locale.ROOT);
+
+        if(addressId == null || addressId <= 0)
+            return new OrderResponse(false,ADDRESS_NOT_FOUND,null);
+
         Customer customer = this.customerDAO.getCustomerByEmail(email);
         if(customer == null)
             return new OrderResponse(false,CUSTOMER_NOT_FOUND,null);
 
-        if(addressId == null || addressId <= 0)
-            return new OrderResponse(false,ADDRESS_NOT_FOUND,null);
+        try{
+            OrderDAO.ExistingOrder existingOrder = this.orderDAO.getOrderByRequestKey(customer.getId(),idempotencyKey);
+            if(existingOrder != null)
+                return buildExistingOrderResponse(existingOrder,addressId);
+        }catch(DataAccessException e){
+            return new OrderResponse(false,ORDER_CREATE_FAILED,null);
+        }
 
         Address address = this.addressDAO.getAddressByIdAndCustomerId(addressId,customer.getId());
         if(address == null)
@@ -88,11 +104,36 @@ public class OrderService {
 
         order.setTotalPrice(totalPrice);
 
-        Long orderId = this.orderDAO.createOrder(order);
-        if(orderId == null)
-            return new OrderResponse(false,ORDER_CREATE_FAILED,null);
+        try{
+            OrderDAO.ExistingOrder savedOrder = this.orderDAO.createOrder(order,idempotencyKey,addressId);
+            if(savedOrder == null)
+                return new OrderResponse(false,ORDER_CREATE_FAILED,null);
 
-        return new OrderResponse(true,null,orderId);
+            return buildExistingOrderResponse(savedOrder,addressId);
+        }catch(DataAccessException e){
+            return new OrderResponse(false,ORDER_CREATE_FAILED,null);
+        }
+    }
+
+    public BasicResponse cancelOrder(String email,Long orderId){
+        if(orderId == null || orderId <= 0)
+            return new BasicResponse(false,INVALID_ORDER_ID);
+
+        Customer customer = this.customerDAO.getCustomerByEmail(email);
+        if(customer == null)
+            return new BasicResponse(false,CUSTOMER_NOT_FOUND);
+
+        if(!this.orderDAO.cancelPendingOrder(orderId,customer.getId()))
+            return new BasicResponse(false,ORDER_CANCEL_FAILED);
+
+        return new BasicResponse(true,null);
+    }
+
+    private OrderResponse buildExistingOrderResponse(OrderDAO.ExistingOrder existingOrder,Long addressId){
+        if(!addressId.equals(existingOrder.getAddressId()))
+            return new OrderResponse(false,ORDER_REQUEST_KEY_CONFLICT,null);
+
+        return new OrderResponse(true,null,existingOrder.getOrderId());
     }
 
     private String buildShippingAddress(Address address){
