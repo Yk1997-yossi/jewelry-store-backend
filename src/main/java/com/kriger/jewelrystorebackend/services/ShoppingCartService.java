@@ -35,11 +35,10 @@ public class ShoppingCartService {
 
         ShoppingCart shoppingCart = this.shoppingCartDAO.getShoppingCartByCustomerId(customer.getId());
         if(shoppingCart == null){
-            int rowsAffected = this.shoppingCartDAO.addShoppingCart(customer.getId());
-            if(rowsAffected == 0)
-                return new ShoppingCartResponse(false,SHOPPING_CART_CREATE_FAILED,null);
-
+            this.shoppingCartDAO.addShoppingCart(customer.getId());
             shoppingCart = this.shoppingCartDAO.getShoppingCartByCustomerId(customer.getId());
+            if(shoppingCart == null)
+                return new ShoppingCartResponse(false,SHOPPING_CART_CREATE_FAILED,null);
         }
 
         return new ShoppingCartResponse(true,null,shoppingCart);
@@ -69,33 +68,15 @@ public class ShoppingCartService {
 
         ShoppingCart shoppingCart = this.shoppingCartDAO.getShoppingCartByCustomerId(customer.getId());
         if(shoppingCart == null){
-            int rowsAffected = this.shoppingCartDAO.addShoppingCart(customer.getId());
-            if(rowsAffected == 0)
-                return new ShoppingCartResponse(false,SHOPPING_CART_CREATE_FAILED,null);
-
+            this.shoppingCartDAO.addShoppingCart(customer.getId());
             shoppingCart = this.shoppingCartDAO.getShoppingCartByCustomerId(customer.getId());
+            if(shoppingCart == null)
+                return new ShoppingCartResponse(false,SHOPPING_CART_CREATE_FAILED,null);
         }
 
-        CartItem matchingCartItem = this.shoppingCartDAO.getMatchingCartItem(shoppingCart.getId(),cartItem);
-        int rowsAffected;
-
-        if(matchingCartItem != null){
-            int newQuantity = matchingCartItem.getQuantity() + cartItem.getQuantity();
-
-            if(newQuantity > variant.getStockQuantity())
-                return new ShoppingCartResponse(false,INSUFFICIENT_STOCK,null);
-
-            rowsAffected = this.shoppingCartDAO.updateCartItemQuantity(
-                    matchingCartItem.getId(),
-                    shoppingCart.getId(),
-                    newQuantity
-            );
-        }else{
-            if(cartItem.getQuantity() > variant.getStockQuantity())
-                return new ShoppingCartResponse(false,INSUFFICIENT_STOCK,null);
-
-            rowsAffected = this.shoppingCartDAO.addCartItem(shoppingCart.getId(),cartItem);
-        }
+        int rowsAffected = this.shoppingCartDAO.addCartItem(shoppingCart.getId(),cartItem);
+        if(rowsAffected == -1)
+            return new ShoppingCartResponse(false,INSUFFICIENT_STOCK,null);
 
         if(rowsAffected == 0)
             return new ShoppingCartResponse(false,CART_ITEM_ADD_FAILED,null);
@@ -208,6 +189,9 @@ public class ShoppingCartService {
             return false;
 
         if(request.getVariantId() == null || request.getVariantId() <= 0)
+            return false;
+
+        if(request.getSizeValue() != null && request.getSizeValue().stripTrailingZeros().scale() > 2)
             return false;
 
         if(request.getQuantity() <= 0)

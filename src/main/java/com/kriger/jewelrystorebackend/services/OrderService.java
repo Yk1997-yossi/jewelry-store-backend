@@ -16,6 +16,8 @@ import com.kriger.jewelrystorebackend.models.ShoppingCart;
 import com.kriger.jewelrystorebackend.responses.BasicResponse;
 import com.kriger.jewelrystorebackend.responses.OrderResponse;
 import org.springframework.dao.DataAccessException;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -32,6 +34,9 @@ public class OrderService {
     private final AddressDAO addressDAO;
     private final ShoppingCartDAO shoppingCartDAO;
     private final ProductDAO productDAO;
+
+    @Value("${orders.expiration-minutes:0}")
+    private int expirationMinutes;
 
     public OrderService(OrderDAO orderDAO,CustomerDAO customerDAO,AddressDAO addressDAO,ShoppingCartDAO shoppingCartDAO,ProductDAO productDAO){
         this.orderDAO = orderDAO;
@@ -127,6 +132,15 @@ public class OrderService {
             return new BasicResponse(false,ORDER_CANCEL_FAILED);
 
         return new BasicResponse(true,null);
+    }
+
+    @Scheduled(fixedDelay = 60000)
+    public void cancelExpiredOrders(){
+        if(expirationMinutes <= 0)
+            return;
+
+        for(Long orderId : this.orderDAO.getExpiredPendingOrderIds(expirationMinutes))
+            this.orderDAO.cancelExpiredOrder(orderId,expirationMinutes);
     }
 
     private OrderResponse buildExistingOrderResponse(OrderDAO.ExistingOrder existingOrder,Long addressId){

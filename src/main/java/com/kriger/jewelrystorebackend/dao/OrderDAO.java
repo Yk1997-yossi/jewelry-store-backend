@@ -12,6 +12,8 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.sql.Types;
+import java.util.ArrayList;
+import java.util.List;
 
 @Repository
 public class OrderDAO {
@@ -152,8 +154,41 @@ public class OrderDAO {
         }
     }
 
+    public List<Long> getExpiredPendingOrderIds(int expirationMinutes){
+        List<Long> orderIds = new ArrayList<>();
+        String sql = "SELECT id FROM orders WHERE status = 'PENDING_PAYMENT' AND idempotency_key IS NOT NULL AND created_at <= TIMESTAMPADD(MINUTE,?,CURRENT_TIMESTAMP) ORDER BY created_at,id LIMIT 100";
+
+        try(Connection connection = this.dataSource.getConnection();
+            PreparedStatement ps = connection.prepareStatement(sql)){
+            ps.setInt(1,-expirationMinutes);
+            try(ResultSet rs = ps.executeQuery()){
+                while(rs.next())
+                    orderIds.add(rs.getLong("id"));
+            }
+        }catch(SQLException e){
+            e.printStackTrace();
+        }
+
+        return orderIds;
+    }
+
     public boolean cancelPendingOrder(Long orderId,Long customerId){
-        String cancelOrderSql = "UPDATE orders SET status = 'CANCELLED' WHERE id = ? AND customer_id = ? AND status = 'PENDING_PAYMENT'";
+        if(customerId == null)
+            return false;
+
+        return cancelPendingOrder(orderId,customerId,null);
+    }
+
+    public boolean cancelExpiredOrder(Long orderId,int expirationMinutes){
+        if(expirationMinutes <= 0)
+            return false;
+
+        return cancelPendingOrder(orderId,null,expirationMinutes);
+    }
+
+    private boolean cancelPendingOrder(Long orderId,Long customerId,Integer expirationMinutes){
+        String cancelOrderSql = "UPDATE orders SET status = 'CANCELLED' WHERE id = ? AND status = 'PENDING_PAYMENT'" +
+                (expirationMinutes == null ? " AND customer_id = ?" : " AND idempotency_key IS NOT NULL AND created_at <= TIMESTAMPADD(MINUTE,?,CURRENT_TIMESTAMP)");
         String restoreStockSql = "UPDATE product_variants pv JOIN (SELECT variant_id,SUM(quantity) AS total_quantity FROM order_items WHERE order_id = ? GROUP BY variant_id) oi ON oi.variant_id = pv.id SET pv.stock_quantity = pv.stock_quantity + oi.total_quantity";
 
         try(Connection connection = this.dataSource.getConnection()){
@@ -162,7 +197,10 @@ public class OrderDAO {
             try(PreparedStatement cancelPs = connection.prepareStatement(cancelOrderSql);
                 PreparedStatement stockPs = connection.prepareStatement(restoreStockSql)){
                 cancelPs.setLong(1,orderId);
-                cancelPs.setLong(2,customerId);
+                if(expirationMinutes == null)
+                    cancelPs.setLong(2,customerId);
+                else
+                    cancelPs.setInt(2,-expirationMinutes);
 
                 if(cancelPs.executeUpdate() != 1){
                     connection.rollback();

@@ -31,7 +31,11 @@ public class ProductService {
     }
 
     public ProductListResponse getAllProducts(){
-        List<Product> productList = this.productDAO.getAllProducts();
+        return getAllProducts(true);
+    }
+
+    public ProductListResponse getAllProducts(boolean includeInactive){
+        List<Product> productList = this.productDAO.getAllProducts(includeInactive);
         if(productList == null)
             return new ProductListResponse(false,DATABASE_ERROR,null);
 
@@ -47,10 +51,14 @@ public class ProductService {
     }
 
     public ProductResponse getProductById(Long id){
+        return getProductById(id,true);
+    }
+
+    public ProductResponse getProductById(Long id,boolean includeInactive){
         if(id == null || id <= 0)
             return new ProductResponse(false,INVALID_PRODUCT_ID,null);
 
-        Product product = this.productDAO.getProductById(id);
+        Product product = this.productDAO.getProductById(id,includeInactive);
         if(product == null)
             return new ProductResponse(false,PRODUCT_NOT_FOUND,null);
 

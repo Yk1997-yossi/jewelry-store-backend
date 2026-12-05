@@ -22,13 +22,18 @@ public class ProductDAO {
     }
 
     public List<Product> getAllProducts(){
+        return getAllProducts(true);
+    }
+
+    public List<Product> getAllProducts(boolean includeInactive){
         List<Product> productList = new ArrayList<>();
         String sql = "SELECT " +
                 "p.id,p.category_id,p.base_sku,p.name,p.slug,p.description," +
                 "p.is_active,p.fixed_diamonds_count,p.dynamic_diamonds_count," +
                 "p.fixed_diamonds_weight,p.created_at,p.updated_at," +
                 "c.name AS category_name,c.slug AS category_slug " +
-                "FROM products p JOIN categories c ON p.category_id = c.id";
+                "FROM products p JOIN categories c ON p.category_id = c.id" +
+                (includeInactive ? "" : " WHERE p.is_active = 1");
 
         try(Connection connection = this.dataSource.getConnection();
             PreparedStatement ps = connection.prepareStatement(sql);
@@ -68,6 +73,10 @@ public class ProductDAO {
     }
 
     public Product getProductById(Long id){
+        return getProductById(id,true);
+    }
+
+    public Product getProductById(Long id,boolean includeInactive){
         Product product = null;
         String sql = "SELECT " +
                 "p.id AS product_id,p.category_id,p.base_sku,p.name AS product_name," +
@@ -75,7 +84,7 @@ public class ProductDAO {
                 "p.fixed_diamonds_count,p.dynamic_diamonds_count,p.fixed_diamonds_weight," +
                 "p.created_at,p.updated_at,c.name AS category_name,c.slug AS category_slug " +
                 "FROM products p JOIN categories c ON p.category_id = c.id " +
-                "WHERE p.id = ?";
+                "WHERE p.id = ?" + (includeInactive ? "" : " AND p.is_active = 1");
 
         try(Connection connection = this.dataSource.getConnection();
             PreparedStatement ps = connection.prepareStatement(sql)){

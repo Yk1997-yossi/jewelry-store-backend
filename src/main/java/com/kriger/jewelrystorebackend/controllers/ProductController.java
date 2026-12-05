@@ -2,6 +2,7 @@ package com.kriger.jewelrystorebackend.controllers;
 import com.kriger.jewelrystorebackend.models.Product;
 import com.kriger.jewelrystorebackend.responses.BasicResponse;
 import com.kriger.jewelrystorebackend.services.ProductService;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -13,12 +14,12 @@ public class ProductController {
         this.productService = productService;
     }
     @GetMapping
-    public BasicResponse getAllProducts(){
-        return this.productService.getAllProducts();
+    public BasicResponse getAllProducts(Authentication authentication){
+        return this.productService.getAllProducts(isAdmin(authentication));
     }
     @GetMapping("/{id}")
-    public BasicResponse getProductById(@PathVariable Long id) {
-        return this.productService.getProductById(id);
+    public BasicResponse getProductById(@PathVariable Long id,Authentication authentication) {
+        return this.productService.getProductById(id,isAdmin(authentication));
     }
     @PostMapping
     public BasicResponse addProduct(@RequestBody Product product){
@@ -31,5 +32,10 @@ public class ProductController {
     @DeleteMapping("/{id}")
     public BasicResponse removeProductById(@PathVariable Long id){
         return this.productService.removeProductById(id);
+    }
+
+    private boolean isAdmin(Authentication authentication){
+        return authentication != null && authentication.getAuthorities().stream()
+                .anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority()));
     }
 }
