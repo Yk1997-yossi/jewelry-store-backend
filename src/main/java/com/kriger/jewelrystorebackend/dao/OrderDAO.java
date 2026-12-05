@@ -2,6 +2,7 @@ package com.kriger.jewelrystorebackend.dao;
 
 import com.kriger.jewelrystorebackend.models.Order;
 import com.kriger.jewelrystorebackend.models.OrderItem;
+import com.kriger.jewelrystorebackend.models.ProductVariant;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.stereotype.Repository;
 
@@ -11,6 +12,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.sql.Timestamp;
 import java.sql.Types;
 import java.util.ArrayList;
 import java.util.List;
@@ -152,6 +154,84 @@ public class OrderDAO {
             e.printStackTrace();
             return null;
         }
+    }
+
+    public List<Order> getOrdersByCustomerId(Long customerId){
+        List<Order> orders = new ArrayList<>();
+        String sql = "SELECT id,total_price,status,created_at FROM orders WHERE customer_id = ? ORDER BY created_at DESC,id DESC";
+
+        try(Connection connection = this.dataSource.getConnection();
+            PreparedStatement ps = connection.prepareStatement(sql)){
+            ps.setLong(1,customerId);
+            try(ResultSet rs = ps.executeQuery()){
+                while(rs.next())
+                    orders.add(mapOrder(rs));
+            }
+        }catch(SQLException e){
+            throw new DataAccessResourceFailureException("Could not list customer orders.",e);
+        }
+
+        return orders;
+    }
+
+    public Order getOrderByIdAndCustomerId(Long orderId,Long customerId){
+        String orderSql = "SELECT id,total_price,status,created_at,shipping_address,shipping_company,tracking_number FROM orders WHERE id = ? AND customer_id = ?";
+        String itemsSql = "SELECT oi.id,oi.variant_id,oi.quantity,oi.metal_type,oi.size_value,oi.size_unit,oi.engraving_text,oi.special_notes,oi.selling_price FROM order_items oi JOIN orders o ON o.id = oi.order_id WHERE o.id = ? AND o.customer_id = ? ORDER BY oi.id";
+
+        try(Connection connection = this.dataSource.getConnection();
+            PreparedStatement ps = connection.prepareStatement(orderSql);
+            PreparedStatement itemsPs = connection.prepareStatement(itemsSql)){
+            ps.setLong(1,orderId);
+            ps.setLong(2,customerId);
+
+            Order order;
+            try(ResultSet rs = ps.executeQuery()){
+                if(!rs.next())
+                    return null;
+
+                order = mapOrder(rs);
+                order.setShippingAddress(rs.getString("shipping_address"));
+                order.setShippingCompany(rs.getString("shipping_company"));
+                order.setTrackingNumber(rs.getString("tracking_number"));
+            }
+
+            itemsPs.setLong(1,orderId);
+            itemsPs.setLong(2,customerId);
+            try(ResultSet rs = itemsPs.executeQuery()){
+                while(rs.next()){
+                    ProductVariant variant = new ProductVariant();
+                    variant.setId(rs.getLong("variant_id"));
+
+                    OrderItem item = new OrderItem();
+                    item.setId(rs.getLong("id"));
+                    item.setVariant(variant);
+                    item.setQuantity(rs.getInt("quantity"));
+                    item.setMetalType(rs.getString("metal_type"));
+                    item.setSizeValue(rs.getBigDecimal("size_value"));
+                    item.setSizeUnit(rs.getString("size_unit"));
+                    item.setEngravingText(rs.getString("engraving_text"));
+                    item.setSpecialNotes(rs.getString("special_notes"));
+                    item.setPriceAtPurchase(rs.getBigDecimal("selling_price"));
+                    order.getItems().add(item);
+                }
+            }
+
+            return order;
+        }catch(SQLException e){
+            throw new DataAccessResourceFailureException("Could not fetch customer order.",e);
+        }
+    }
+
+    private Order mapOrder(ResultSet rs) throws SQLException{
+        Order order = new Order();
+        order.setId(rs.getLong("id"));
+        order.setTotalPrice(rs.getBigDecimal("total_price"));
+        order.setStatus(rs.getString("status"));
+        Timestamp createdAt = rs.getTimestamp("created_at");
+        if(createdAt != null)
+            order.setCreatedAt(createdAt.toLocalDateTime());
+
+        return order;
     }
 
     public List<Long> getExpiredPendingOrderIds(int expirationMinutes){

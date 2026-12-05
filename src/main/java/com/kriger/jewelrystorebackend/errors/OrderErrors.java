@@ -9,4 +9,6 @@ public class OrderErrors {
     public static final String ORDER_REQUEST_KEY_CONFLICT = "מזהה ניסיון ההזמנה כבר שימש עם כתובת אחרת.";
     public static final String INVALID_ORDER_ID = "מזהה ההזמנה אינו תקין.";
     public static final String ORDER_CANCEL_FAILED = "לא ניתן לבטל את ההזמנה.";
+    public static final String ORDER_NOT_FOUND = "ההזמנה לא נמצאה.";
+    public static final String ORDER_READ_FAILED = "לא ניתן לטעון את ההזמנות.";
 }

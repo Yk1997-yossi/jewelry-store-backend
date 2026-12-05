@@ -2,6 +2,8 @@ package com.kriger.jewelrystorebackend.controllers;
 
 import com.kriger.jewelrystorebackend.dtos.CreateOrderRequestDTO;
 import com.kriger.jewelrystorebackend.responses.BasicResponse;
+import com.kriger.jewelrystorebackend.responses.OrderDetailsResponse;
+import com.kriger.jewelrystorebackend.responses.OrderListResponse;
 import com.kriger.jewelrystorebackend.responses.OrderResponse;
 import com.kriger.jewelrystorebackend.services.OrderService;
 import org.springframework.security.core.Authentication;
@@ -14,6 +16,18 @@ public class OrderController {
 
     public OrderController(OrderService orderService){
         this.orderService = orderService;
+    }
+
+    @GetMapping
+    public OrderListResponse getOrders(Authentication authentication){
+        String email = authentication.getName();
+        return this.orderService.getOrders(email);
+    }
+
+    @GetMapping("/{id}")
+    public OrderDetailsResponse getOrderById(Authentication authentication,@PathVariable("id") Long id){
+        String email = authentication.getName();
+        return this.orderService.getOrderById(email,id);
     }
 
     @PostMapping

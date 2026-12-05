@@ -39,6 +39,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.DELETE,"/api/products/**","/api/categories/**","/api/productVariant/**","/api/media/**").hasRole("ADMIN")
                         .requestMatchers("/api/admins/**").hasRole("ADMIN")
                         .requestMatchers("/api/customers/me","/api/customers/me/**","/api/addresses","/api/addresses/**","/api/shoppingCart","/api/shoppingCart/**").hasRole("CUSTOMER")
+                        .requestMatchers("/api/orders","/api/orders/**").hasRole("CUSTOMER")
                         .anyRequest().denyAll()
                 )
                 .addFilterBefore(jwtAuthenticationFilter,UsernamePasswordAuthenticationFilter.class);
@@ -50,7 +51,7 @@ public class SecurityConfig {
         CorsConfiguration configuration = new CorsConfiguration();
         configuration.setAllowedOrigins(List.of("http://localhost:5173"));
         configuration.setAllowedMethods(List.of("GET","POST","PUT","DELETE"));
-        configuration.setAllowedHeaders(List.of("Content-Type","Authorization"));
+        configuration.setAllowedHeaders(List.of("Content-Type","Authorization","Idempotency-Key"));
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/api/**",configuration);

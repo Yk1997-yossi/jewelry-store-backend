@@ -5,6 +5,8 @@ import com.kriger.jewelrystorebackend.dao.CustomerDAO;
 import com.kriger.jewelrystorebackend.dao.OrderDAO;
 import com.kriger.jewelrystorebackend.dao.ProductDAO;
 import com.kriger.jewelrystorebackend.dao.ShoppingCartDAO;
+import com.kriger.jewelrystorebackend.dtos.OrderDetailsDTO;
+import com.kriger.jewelrystorebackend.dtos.OrderItemResponseDTO;
 import com.kriger.jewelrystorebackend.models.Address;
 import com.kriger.jewelrystorebackend.models.CartItem;
 import com.kriger.jewelrystorebackend.models.Customer;
@@ -14,6 +16,8 @@ import com.kriger.jewelrystorebackend.models.Product;
 import com.kriger.jewelrystorebackend.models.ProductVariant;
 import com.kriger.jewelrystorebackend.models.ShoppingCart;
 import com.kriger.jewelrystorebackend.responses.BasicResponse;
+import com.kriger.jewelrystorebackend.responses.OrderDetailsResponse;
+import com.kriger.jewelrystorebackend.responses.OrderListResponse;
 import com.kriger.jewelrystorebackend.responses.OrderResponse;
 import org.springframework.dao.DataAccessException;
 import org.springframework.beans.factory.annotation.Value;
@@ -21,6 +25,8 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 import static com.kriger.jewelrystorebackend.errors.AddressErrors.ADDRESS_NOT_FOUND;
@@ -117,6 +123,46 @@ public class OrderService {
             return buildExistingOrderResponse(savedOrder,addressId);
         }catch(DataAccessException e){
             return new OrderResponse(false,ORDER_CREATE_FAILED,null);
+        }
+    }
+
+    public OrderListResponse getOrders(String email){
+        Customer customer = this.customerDAO.getCustomerByEmail(email);
+        if(customer == null)
+            return new OrderListResponse(false,CUSTOMER_NOT_FOUND,null);
+
+        try{
+            List<OrderDetailsDTO> orders = new ArrayList<>();
+            for(Order order : this.orderDAO.getOrdersByCustomerId(customer.getId()))
+                orders.add(new OrderDetailsDTO(order.getId(),order.getTotalPrice(),order.getStatus(),order.getCreatedAt(),null,null,null,null));
+
+            return new OrderListResponse(true,null,orders);
+        }catch(DataAccessException e){
+            return new OrderListResponse(false,ORDER_READ_FAILED,null);
+        }
+    }
+
+    public OrderDetailsResponse getOrderById(String email,Long orderId){
+        if(orderId == null || orderId <= 0)
+            return new OrderDetailsResponse(false,INVALID_ORDER_ID,null);
+
+        Customer customer = this.customerDAO.getCustomerByEmail(email);
+        if(customer == null)
+            return new OrderDetailsResponse(false,CUSTOMER_NOT_FOUND,null);
+
+        try{
+            Order order = this.orderDAO.getOrderByIdAndCustomerId(orderId,customer.getId());
+            if(order == null)
+                return new OrderDetailsResponse(false,ORDER_NOT_FOUND,null);
+
+            List<OrderItemResponseDTO> items = new ArrayList<>();
+            for(OrderItem item : order.getItems())
+                items.add(new OrderItemResponseDTO(item.getId(),item.getVariant().getId(),item.getQuantity(),item.getMetalType(),item.getSizeValue(),item.getSizeUnit(),item.getEngravingText(),item.getSpecialNotes(),item.getPriceAtPurchase()));
+
+            OrderDetailsDTO details = new OrderDetailsDTO(order.getId(),order.getTotalPrice(),order.getStatus(),order.getCreatedAt(),order.getShippingAddress(),order.getShippingCompany(),order.getTrackingNumber(),items);
+            return new OrderDetailsResponse(true,null,details);
+        }catch(DataAccessException e){
+            return new OrderDetailsResponse(false,ORDER_READ_FAILED,null);
         }
     }
 
