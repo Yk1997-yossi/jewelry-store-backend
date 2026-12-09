@@ -10,12 +10,14 @@ import com.kriger.jewelrystorebackend.dtos.OrderItemResponseDTO;
 import com.kriger.jewelrystorebackend.models.Address;
 import com.kriger.jewelrystorebackend.models.CartItem;
 import com.kriger.jewelrystorebackend.models.Customer;
+import com.kriger.jewelrystorebackend.models.Coupon;
 import com.kriger.jewelrystorebackend.models.Order;
 import com.kriger.jewelrystorebackend.models.OrderItem;
 import com.kriger.jewelrystorebackend.models.Product;
 import com.kriger.jewelrystorebackend.models.ProductVariant;
 import com.kriger.jewelrystorebackend.models.ShoppingCart;
 import com.kriger.jewelrystorebackend.responses.BasicResponse;
+import com.kriger.jewelrystorebackend.responses.CouponResponse;
 import com.kriger.jewelrystorebackend.responses.OrderDetailsResponse;
 import com.kriger.jewelrystorebackend.responses.OrderListResponse;
 import com.kriger.jewelrystorebackend.responses.OrderResponse;
@@ -28,6 +30,7 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 
 import static com.kriger.jewelrystorebackend.errors.AddressErrors.ADDRESS_NOT_FOUND;
 import static com.kriger.jewelrystorebackend.errors.CustomerErrors.CUSTOMER_NOT_FOUND;
@@ -40,23 +43,26 @@ public class OrderService {
     private final AddressDAO addressDAO;
     private final ShoppingCartDAO shoppingCartDAO;
     private final ProductDAO productDAO;
+    private final CouponService couponService;
 
     @Value("${orders.expiration-minutes:0}")
     private int expirationMinutes;
 
-    public OrderService(OrderDAO orderDAO,CustomerDAO customerDAO,AddressDAO addressDAO,ShoppingCartDAO shoppingCartDAO,ProductDAO productDAO){
+    public OrderService(OrderDAO orderDAO,CustomerDAO customerDAO,AddressDAO addressDAO,ShoppingCartDAO shoppingCartDAO,ProductDAO productDAO,CouponService couponService){
         this.orderDAO = orderDAO;
         this.customerDAO = customerDAO;
         this.addressDAO = addressDAO;
         this.shoppingCartDAO = shoppingCartDAO;
         this.productDAO = productDAO;
+        this.couponService = couponService;
     }
 
-    public OrderResponse createOrder(String email,Long addressId,String idempotencyKey){
+    public OrderResponse createOrder(String email,Long addressId,String idempotencyKey,String couponCode){
         if(idempotencyKey == null || !idempotencyKey.matches("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"))
             return new OrderResponse(false,INVALID_ORDER_REQUEST_KEY,null);
 
         idempotencyKey = idempotencyKey.toLowerCase(Locale.ROOT);
+        String checkoutCouponCode = couponCode == null || couponCode.isBlank() ? null : couponCode.trim().toUpperCase(Locale.ROOT);
 
         if(addressId == null || addressId <= 0)
             return new OrderResponse(false,ADDRESS_NOT_FOUND,null);
@@ -68,7 +74,7 @@ public class OrderService {
         try{
             OrderDAO.ExistingOrder existingOrder = this.orderDAO.getOrderByRequestKey(customer.getId(),idempotencyKey);
             if(existingOrder != null)
-                return buildExistingOrderResponse(existingOrder,addressId);
+                return buildExistingOrderResponse(existingOrder,addressId,checkoutCouponCode);
         }catch(DataAccessException e){
             return new OrderResponse(false,ORDER_CREATE_FAILED,null);
         }
@@ -113,14 +119,25 @@ public class OrderService {
             totalPrice = totalPrice.add(itemTotal);
         }
 
+        if(checkoutCouponCode != null){
+            CouponResponse couponResponse = this.couponService.validateCoupon(checkoutCouponCode);
+            if(!couponResponse.isSuccess())
+                return new OrderResponse(false,couponResponse.getErrorMessage(),null);
+
+            Coupon coupon = couponResponse.getCoupon();
+            BigDecimal discount = this.couponService.calculateDiscount(coupon,totalPrice);
+            order.setCoupon(coupon);
+            totalPrice = totalPrice.subtract(discount);
+        }
+
         order.setTotalPrice(totalPrice);
 
         try{
-            OrderDAO.ExistingOrder savedOrder = this.orderDAO.createOrder(order,idempotencyKey,addressId);
+            OrderDAO.ExistingOrder savedOrder = this.orderDAO.createOrder(order,idempotencyKey,addressId,checkoutCouponCode);
             if(savedOrder == null)
                 return new OrderResponse(false,ORDER_CREATE_FAILED,null);
 
-            return buildExistingOrderResponse(savedOrder,addressId);
+            return buildExistingOrderResponse(savedOrder,addressId,checkoutCouponCode);
         }catch(DataAccessException e){
             return new OrderResponse(false,ORDER_CREATE_FAILED,null);
         }
@@ -189,8 +206,8 @@ public class OrderService {
             this.orderDAO.cancelExpiredOrder(orderId,expirationMinutes);
     }
 
-    private OrderResponse buildExistingOrderResponse(OrderDAO.ExistingOrder existingOrder,Long addressId){
-        if(!addressId.equals(existingOrder.getAddressId()))
+    private OrderResponse buildExistingOrderResponse(OrderDAO.ExistingOrder existingOrder,Long addressId,String couponCode){
+        if(!addressId.equals(existingOrder.getAddressId()) || !Objects.equals(couponCode,existingOrder.getCouponCode()))
             return new OrderResponse(false,ORDER_REQUEST_KEY_CONFLICT,null);
 
         return new OrderResponse(true,null,existingOrder.getOrderId());

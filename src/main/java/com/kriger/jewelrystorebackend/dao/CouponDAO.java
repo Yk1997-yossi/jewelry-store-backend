@@ -1,0 +1,157 @@
+package com.kriger.jewelrystorebackend.dao;
+
+import com.kriger.jewelrystorebackend.models.Coupon;
+import org.springframework.stereotype.Repository;
+
+import javax.sql.DataSource;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.sql.Timestamp;
+import java.sql.Types;
+import java.util.ArrayList;
+import java.util.List;
+
+@Repository
+public class CouponDAO {
+    private final DataSource dataSource;
+
+    public CouponDAO(DataSource dataSource){
+        this.dataSource = dataSource;
+    }
+
+    public Coupon getCouponByCode(String code){
+        String sql = "SELECT id,code,discount_type,discount_value,valid_from,valid_until,is_active,created_at,updated_at FROM coupons WHERE code = ?";
+        try(Connection connection = this.dataSource.getConnection();
+            PreparedStatement ps = connection.prepareStatement(sql)){
+            ps.setString(1,code);
+            try(ResultSet rs = ps.executeQuery()){
+                if(rs.next())
+                    return mapCoupon(rs);
+            }
+        }catch(SQLException e){
+            System.err.println("Error fetching coupon by code:");
+            e.printStackTrace();
+        }
+        return null;
+    }
+
+    public Coupon getCouponById(Long id){
+        String sql = "SELECT id,code,discount_type,discount_value,valid_from,valid_until,is_active,created_at,updated_at FROM coupons WHERE id = ?";
+        try(Connection connection = this.dataSource.getConnection();
+            PreparedStatement ps = connection.prepareStatement(sql)){
+            ps.setLong(1,id);
+            try(ResultSet rs = ps.executeQuery()){
+                if(rs.next())
+                    return mapCoupon(rs);
+            }
+        }catch(SQLException e){
+            System.err.println("Error fetching coupon by ID:");
+            e.printStackTrace();
+        }
+        return null;
+    }
+
+    public List<Coupon> getAllCoupons(){
+        List<Coupon> couponList = new ArrayList<>();
+        String sql = "SELECT id,code,discount_type,discount_value,valid_from,valid_until,is_active,created_at,updated_at FROM coupons ORDER BY id DESC";
+        try(Connection connection = this.dataSource.getConnection();
+            PreparedStatement ps = connection.prepareStatement(sql);
+            ResultSet rs = ps.executeQuery()){
+            while(rs.next())
+                couponList.add(mapCoupon(rs));
+        }catch(SQLException e){
+            System.err.println("Error fetching coupons from database:");
+            e.printStackTrace();
+            return null;
+        }
+        return couponList;
+    }
+
+    public int addCoupon(Coupon coupon){
+        String sql = "INSERT INTO coupons(code,discount_type,discount_value,valid_from,valid_until,is_active) VALUES(?,?,?,?,?,COALESCE(?,DEFAULT(is_active)))";
+        try(Connection connection = this.dataSource.getConnection();
+            PreparedStatement ps = connection.prepareStatement(sql,Statement.RETURN_GENERATED_KEYS)){
+            ps.setString(1,coupon.getCode());
+            ps.setString(2,coupon.getDiscountType());
+            ps.setBigDecimal(3,coupon.getDiscountValue());
+            ps.setTimestamp(4,coupon.getValidFrom() == null ? null : Timestamp.valueOf(coupon.getValidFrom()));
+            ps.setTimestamp(5,coupon.getValidUntil() == null ? null : Timestamp.valueOf(coupon.getValidUntil()));
+
+            if(coupon.getIsActive() == null)
+                ps.setNull(6,Types.BOOLEAN);
+            else
+                ps.setBoolean(6,coupon.getIsActive());
+
+            int rowsAffected = ps.executeUpdate();
+
+            if(rowsAffected > 0){
+                try(ResultSet rs = ps.getGeneratedKeys()){
+                    if(rs.next())
+                        coupon.setId(rs.getLong(1));
+                }
+            }
+
+            return rowsAffected;
+        }catch(SQLException e){
+            System.err.println("Error adding coupon:");
+            e.printStackTrace();
+            return 0;
+        }
+    }
+
+    public int updateCoupon(Coupon coupon){
+        String sql = "UPDATE coupons SET code = ?,discount_type = ?,discount_value = ?,valid_from = ?,valid_until = ?,is_active = ? WHERE id = ?";
+        try(Connection connection = this.dataSource.getConnection();
+            PreparedStatement ps = connection.prepareStatement(sql)){
+            ps.setString(1,coupon.getCode());
+            ps.setString(2,coupon.getDiscountType());
+            ps.setBigDecimal(3,coupon.getDiscountValue());
+            ps.setTimestamp(4,coupon.getValidFrom() == null ? null : Timestamp.valueOf(coupon.getValidFrom()));
+            ps.setTimestamp(5,coupon.getValidUntil() == null ? null : Timestamp.valueOf(coupon.getValidUntil()));
+
+            if(coupon.getIsActive() == null)
+                ps.setNull(6,Types.BOOLEAN);
+            else
+                ps.setBoolean(6,coupon.getIsActive());
+
+            ps.setLong(7,coupon.getId());
+            return ps.executeUpdate();
+        }catch(SQLException e){
+            System.err.println("Error updating coupon:");
+            e.printStackTrace();
+            return 0;
+        }
+    }
+
+    private Coupon mapCoupon(ResultSet rs) throws SQLException{
+        Coupon coupon = new Coupon();
+        coupon.setId(rs.getLong("id"));
+        coupon.setCode(rs.getString("code"));
+        coupon.setDiscountType(rs.getString("discount_type"));
+        coupon.setDiscountValue(rs.getBigDecimal("discount_value"));
+
+        boolean isActive = rs.getBoolean("is_active");
+        coupon.setIsActive(rs.wasNull() ? null : isActive);
+
+        Timestamp validFrom = rs.getTimestamp("valid_from");
+        if(validFrom != null)
+            coupon.setValidFrom(validFrom.toLocalDateTime());
+
+        Timestamp validUntil = rs.getTimestamp("valid_until");
+        if(validUntil != null)
+            coupon.setValidUntil(validUntil.toLocalDateTime());
+
+        Timestamp createdAt = rs.getTimestamp("created_at");
+        if(createdAt != null)
+            coupon.setCreatedAt(createdAt.toLocalDateTime());
+
+        Timestamp updatedAt = rs.getTimestamp("updated_at");
+        if(updatedAt != null)
+            coupon.setUpdatedAt(updatedAt.toLocalDateTime());
+
+        return coupon;
+    }
+}

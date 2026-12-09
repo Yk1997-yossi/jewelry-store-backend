@@ -26,7 +26,7 @@ public class OrderDAO {
     }
 
     public ExistingOrder getOrderByRequestKey(Long customerId,String idempotencyKey){
-        String sql = "SELECT id,checkout_address_id FROM orders WHERE customer_id = ? AND idempotency_key = ?";
+        String sql = "SELECT id,checkout_address_id,checkout_coupon_code FROM orders WHERE customer_id = ? AND idempotency_key = ?";
 
         try(Connection connection = this.dataSource.getConnection();
             PreparedStatement ps = connection.prepareStatement(sql)){
@@ -35,7 +35,7 @@ public class OrderDAO {
 
             try(ResultSet rs = ps.executeQuery()){
                 if(rs.next())
-                    return new ExistingOrder(rs.getLong("id"),rs.getObject("checkout_address_id",Long.class));
+                    return new ExistingOrder(rs.getLong("id"),rs.getObject("checkout_address_id",Long.class),rs.getString("checkout_coupon_code"));
             }
         }catch(SQLException e){
             System.err.println("Error fetching order by request key:");
@@ -46,11 +46,11 @@ public class OrderDAO {
         return null;
     }
 
-    public ExistingOrder createOrder(Order order,String idempotencyKey,Long addressId){
+    public ExistingOrder createOrder(Order order,String idempotencyKey,Long addressId,String checkoutCouponCode){
         if(order == null || order.getItems() == null || order.getItems().isEmpty())
             return null;
 
-        String addOrderSql = "INSERT INTO orders(customer_id,coupon_id,total_price,status,shipping_address,idempotency_key,checkout_address_id) VALUES(?,?,?,'PENDING_PAYMENT',?,?,?)";
+        String addOrderSql = "INSERT INTO orders(customer_id,coupon_id,total_price,status,shipping_address,idempotency_key,checkout_address_id,checkout_coupon_code) VALUES(?,?,?,'PENDING_PAYMENT',?,?,?,?)";
         String reduceStockSql = "UPDATE product_variants SET stock_quantity = stock_quantity - ? WHERE id = ? AND stock_quantity >= ?";
         String addOrderItemSql = "INSERT INTO order_items(order_id,variant_id,quantity,metal_type,size_value,size_unit,engraving_text,special_notes,selling_price,goldsmith_cost) VALUES(?,?,?,?,?,?,?,?,?,?)";
 
@@ -75,6 +75,7 @@ public class OrderDAO {
                     ps.setString(4,order.getShippingAddress());
                     ps.setString(5,idempotencyKey);
                     ps.setLong(6,addressId);
+                    ps.setString(7,checkoutCouponCode);
 
                     int rowsAffected;
                     try{
@@ -142,7 +143,7 @@ public class OrderDAO {
 
             order.setId(orderId);
             order.setStatus("PENDING_PAYMENT");
-            return new ExistingOrder(orderId,addressId);
+            return new ExistingOrder(orderId,addressId,checkoutCouponCode);
         }catch(SQLException e){
             if(duplicateOrder){
                 ExistingOrder existingOrder = this.getOrderByRequestKey(customerId,idempotencyKey);
@@ -313,10 +314,12 @@ public class OrderDAO {
     public static class ExistingOrder {
         private final Long orderId;
         private final Long addressId;
+        private final String couponCode;
 
-        public ExistingOrder(Long orderId,Long addressId){
+        public ExistingOrder(Long orderId,Long addressId,String couponCode){
             this.orderId = orderId;
             this.addressId = addressId;
+            this.couponCode = couponCode;
         }
 
         public Long getOrderId(){
@@ -325,6 +328,10 @@ public class OrderDAO {
 
         public Long getAddressId(){
             return addressId;
+        }
+
+        public String getCouponCode(){
+            return couponCode;
         }
     }
 }

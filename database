@@ -83,17 +83,18 @@ create table orders
 (
     id                   bigint auto_increment
         primary key,
-    customer_id          bigint                                                                                      not null,
-    coupon_id            bigint                                                                                      null,
-    idempotency_key      char(36) character set ascii collate ascii_bin                                              null,
-    checkout_address_id  bigint                                                                                      null,
-    total_price          decimal(10, 2)                                                                              not null,
+    customer_id          bigint not null,
+    coupon_id            bigint null,
+    idempotency_key      char(36) character set ascii collate ascii_bin null,
+    checkout_address_id  bigint null,
+    checkout_coupon_code varchar(50) null,
+    total_price          decimal(10, 2) not null,
     status               enum ('PENDING_PAYMENT', 'IN_PRODUCTION', 'SHIPPED', 'CANCELLED') default 'PENDING_PAYMENT' null,
-    shipping_address     text                                                                                        not null,
-    shipping_company     varchar(100)                                                                                null,
-    tracking_number      varchar(100)                                                                                null,
-    created_at           timestamp                                                         default CURRENT_TIMESTAMP null,
-    updated_at           timestamp                                                         default CURRENT_TIMESTAMP null on update CURRENT_TIMESTAMP,
+    shipping_address     text not null,
+    shipping_company     varchar(100) null,
+    tracking_number      varchar(100) null,
+    created_at           timestamp default CURRENT_TIMESTAMP null,
+    updated_at           timestamp default CURRENT_TIMESTAMP null on update CURRENT_TIMESTAMP,
     constraint unique_order_customer_request
         unique (customer_id,idempotency_key),
     constraint orders_ibfk_1

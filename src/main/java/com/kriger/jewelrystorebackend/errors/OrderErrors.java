@@ -6,7 +6,7 @@ public class OrderErrors {
     public static final String ORDER_PRODUCT_UNAVAILABLE = "אחד המוצרים בעגלה אינו זמין להזמנה.";
     public static final String ORDER_CREATE_FAILED = "לא ניתן ליצור את ההזמנה. ייתכן שהמלאי השתנה.";
     public static final String INVALID_ORDER_REQUEST_KEY = "מזהה ניסיון ההזמנה חסר או אינו תקין.";
-    public static final String ORDER_REQUEST_KEY_CONFLICT = "מזהה ניסיון ההזמנה כבר שימש עם כתובת אחרת.";
+    public static final String ORDER_REQUEST_KEY_CONFLICT = "מזהה ניסיון ההזמנה כבר שימש עם כתובת או קופון אחרים.";
     public static final String INVALID_ORDER_ID = "מזהה ההזמנה אינו תקין.";
     public static final String ORDER_CANCEL_FAILED = "לא ניתן לבטל את ההזמנה.";
     public static final String ORDER_NOT_FOUND = "ההזמנה לא נמצאה.";

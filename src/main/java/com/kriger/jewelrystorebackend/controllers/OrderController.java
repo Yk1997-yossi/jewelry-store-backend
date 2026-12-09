@@ -33,7 +33,7 @@ public class OrderController {
     @PostMapping
     public OrderResponse createOrder(Authentication authentication,@RequestHeader(value = "Idempotency-Key",required = false) String idempotencyKey,@RequestBody CreateOrderRequestDTO request){
         String email = authentication.getName();
-        return this.orderService.createOrder(email,request.getAddressId(),idempotencyKey);
+        return this.orderService.createOrder(email,request.getAddressId(),idempotencyKey,request.getCouponCode());
     }
 
     @PostMapping("/{id}/cancel")
