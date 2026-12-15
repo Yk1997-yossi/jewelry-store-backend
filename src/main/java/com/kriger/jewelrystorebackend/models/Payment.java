@@ -9,7 +9,7 @@ public class Payment {
     private Order order;
     private String transactionId;
     private BigDecimal amount;
-    private String status;
+    private PaymentStatus status;
     private String errorCode;
     private String errorMessage;
     private LocalDateTime createdAt;
@@ -17,7 +17,7 @@ public class Payment {
 
     public Payment() {}
 
-    public Payment(Long id,Order order,String transactionId,BigDecimal amount,String status,String errorCode,String errorMessage,LocalDateTime createdAt){
+    public Payment(Long id,Order order,String transactionId,BigDecimal amount,PaymentStatus status,String errorCode,String errorMessage,LocalDateTime createdAt){
         this.id = id;
         this.order = order;
         this.transactionId = transactionId;
@@ -40,8 +40,8 @@ public class Payment {
     public BigDecimal getAmount() { return amount; }
     public void setAmount(BigDecimal amount) { this.amount = amount; }
 
-    public String getStatus() { return status; }
-    public void setStatus(String status) { this.status = status; }
+    public PaymentStatus getStatus() { return status; }
+    public void setStatus(PaymentStatus status) { this.status = status; }
 
     public String getErrorCode() { return errorCode; }
     public void setErrorCode(String errorCode) { this.errorCode = errorCode; }

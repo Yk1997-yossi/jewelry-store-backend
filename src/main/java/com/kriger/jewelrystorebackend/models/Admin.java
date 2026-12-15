@@ -8,7 +8,7 @@ public class Admin {
     private String passwordHash;
     private String firstName;
     private String lastName;
-    private String role; // למשל 'SUPER_ADMIN', 'EDITOR'
+    private String role;
     private LocalDateTime lastLogin;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
