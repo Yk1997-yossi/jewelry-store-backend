@@ -11,4 +11,5 @@ public class OrderErrors {
     public static final String ORDER_CANCEL_FAILED = "לא ניתן לבטל את ההזמנה.";
     public static final String ORDER_NOT_FOUND = "ההזמנה לא נמצאה.";
     public static final String ORDER_READ_FAILED = "לא ניתן לטעון את ההזמנות.";
+    public static final String ORDER_TOTAL_MUST_BE_POSITIVE = "סכום ההזמנה לאחר ההנחה חייב להיות גדול מאפס.";
 }

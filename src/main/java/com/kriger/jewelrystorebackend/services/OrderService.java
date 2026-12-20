@@ -130,6 +130,9 @@ public class OrderService {
             totalPrice = totalPrice.subtract(discount);
         }
 
+        if(totalPrice.signum() <= 0)
+            return new OrderResponse(false,ORDER_TOTAL_MUST_BE_POSITIVE,null);
+
         order.setTotalPrice(totalPrice);
 
         try{
