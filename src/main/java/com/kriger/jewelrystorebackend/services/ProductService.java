@@ -9,9 +9,9 @@ import com.kriger.jewelrystorebackend.models.Product;
 import com.kriger.jewelrystorebackend.responses.BasicResponse;
 import com.kriger.jewelrystorebackend.responses.ProductListResponse;
 import com.kriger.jewelrystorebackend.responses.ProductResponse;
+import com.kriger.jewelrystorebackend.utils.ProductSpecification;
 import org.springframework.stereotype.Service;
 
-import java.math.BigDecimal;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Locale;
@@ -20,6 +20,7 @@ import static com.kriger.jewelrystorebackend.errors.ProductErrors.*;
 
 @Service
 public class ProductService {
+
     private final ProductDAO productDAO;
     private final CategoryDAO categoryDAO;
     private final MediaDAO mediaDAO;
@@ -35,12 +36,16 @@ public class ProductService {
     }
 
     public ProductListResponse getAllProducts(boolean includeInactive){
+
         List<Product> productList = this.productDAO.getAllProducts(includeInactive);
+
         if(productList == null)
             return new ProductListResponse(false,DATABASE_ERROR,null);
 
         for(int i = 0; i < productList.size(); i++){
+
             List<Media> mediaList = this.mediaDAO.getMediaListByProductId(productList.get(i).getId());
+
             if(mediaList == null)
                 return new ProductListResponse(false,DATABASE_ERROR,null);
 
@@ -55,14 +60,17 @@ public class ProductService {
     }
 
     public ProductResponse getProductById(Long id,boolean includeInactive){
+
         if(id == null || id <= 0)
             return new ProductResponse(false,INVALID_PRODUCT_ID,null);
 
         Product product = this.productDAO.getProductById(id,includeInactive);
+
         if(product == null)
             return new ProductResponse(false,PRODUCT_NOT_FOUND,null);
 
         List<Media> mediaList = this.mediaDAO.getMediaListByProductId(id);
+
         if(mediaList == null)
             return new ProductResponse(false,DATABASE_ERROR,null);
 
@@ -71,7 +79,30 @@ public class ProductService {
         return new ProductResponse(true,null,product);
     }
 
+    public ProductResponse getProductBySlug(String slug,boolean includeInactive){
+
+        if(!isValidProductSlug(slug))
+            return new ProductResponse(false,INVALID_PRODUCT_SLUG,null);
+
+        Product product = this.productDAO.getProductBySlug(
+                slug.trim().toLowerCase(Locale.ROOT),includeInactive
+        );
+
+        if(product == null)
+            return new ProductResponse(false,PRODUCT_NOT_FOUND,null);
+
+        List<Media> media = this.mediaDAO.getMediaListByProductId(product.getId());
+
+        if(media == null)
+            return new ProductResponse(false,DATABASE_ERROR,null);
+
+        product.setMediaList(media);
+
+        return new ProductResponse(true,null,product);
+    }
+
     public ProductResponse addProduct(Product product){
+
         if(product == null)
             return new ProductResponse(false,INVALID_PRODUCT,null);
 
@@ -79,6 +110,7 @@ public class ProductService {
             return new ProductResponse(false,INVALID_CATEGORY_ID,null);
 
         Category category = this.categoryDAO.getCategoryById(product.getCategory().getId());
+
         if(category == null)
             return new ProductResponse(false,CATEGORY_NOT_FOUND,null);
 
@@ -102,35 +134,35 @@ public class ProductService {
         if(this.productDAO.isSlugExists(product.getSlug()))
             return new ProductResponse(false,PRODUCT_SLUG_ALREADY_EXISTS,null);
 
-        if(product.getDynamicDiamondsCount() == null)
-            product.setDynamicDiamondsCount(0);
-
-        if(product.getFixedDiamondsCount() == null)
-            product.setFixedDiamondsCount(0);
-
-        if(product.getFixedDiamondsWeight() == null)
-            product.setFixedDiamondsWeight(BigDecimal.ZERO);
-
         if(product.getIsActive() == null)
             product.setIsActive(true);
 
-        if(product.getDynamicDiamondsCount() < 0 || product.getFixedDiamondsCount() < 0)
-            return new ProductResponse(false,INVALID_DIAMONDS_COUNT,null);
+        String specificationError = ProductSpecification.validate(product);
 
-        if(product.getFixedDiamondsWeight().compareTo(BigDecimal.ZERO) < 0)
-            return new ProductResponse(false,INVALID_DIAMONDS_WEIGHT,null);
+        if(specificationError != null)
+            return new ProductResponse(false,specificationError,null);
 
-        if(product.getDescription() != null)
+        if(product.getDescription() != null){
+
             product.setDescription(product.getDescription().trim());
 
+            if(product.getDescription().length() > 15000)
+                return new ProductResponse(false,"תיאור המוצר אינו תקין.",null);
+        }
+
+        if(!validateSeo(product))
+            return new ProductResponse(false,"שדות הקידום אינם תקינים.",null);
+
         int rowsAffected = this.productDAO.addProduct(product);
+
         if(rowsAffected == 0)
             return new ProductResponse(false,PRODUCT_ADD_FAILED,null);
 
-        return new ProductResponse(true,null,product);
+        return getProductById(product.getId());
     }
 
     public ProductResponse updateProduct(Long id,Product product){
+
         if(id == null || id <= 0)
             return new ProductResponse(false,INVALID_PRODUCT_ID,null);
 
@@ -138,6 +170,7 @@ public class ProductService {
             return new ProductResponse(false,INVALID_PRODUCT,null);
 
         Product existingProduct = this.productDAO.getProductById(id);
+
         if(existingProduct == null)
             return new ProductResponse(false,PRODUCT_NOT_FOUND,null);
 
@@ -145,6 +178,7 @@ public class ProductService {
             return new ProductResponse(false,INVALID_CATEGORY_ID,null);
 
         Category category = this.categoryDAO.getCategoryById(product.getCategory().getId());
+
         if(category == null)
             return new ProductResponse(false,CATEGORY_NOT_FOUND,null);
 
@@ -164,39 +198,40 @@ public class ProductService {
         product.setId(id);
 
         try{
+
             if(this.productDAO.isBaseSkuUsedByAnotherProduct(product.getBaseSku(),id))
                 return new ProductResponse(false,PRODUCT_SKU_ALREADY_EXISTS,null);
 
             if(this.productDAO.isSlugUsedByAnotherProduct(product.getSlug(),id))
                 return new ProductResponse(false,PRODUCT_SLUG_ALREADY_EXISTS,null);
+
         }catch(SQLException e){
             System.err.println("Error checking product uniqueness:");
             e.printStackTrace();
             return new ProductResponse(false,PRODUCT_UPDATE_FAILED,null);
         }
 
-        if(product.getDynamicDiamondsCount() == null)
-            product.setDynamicDiamondsCount(existingProduct.getDynamicDiamondsCount());
-
-        if(product.getFixedDiamondsCount() == null)
-            product.setFixedDiamondsCount(existingProduct.getFixedDiamondsCount());
-
-        if(product.getFixedDiamondsWeight() == null)
-            product.setFixedDiamondsWeight(existingProduct.getFixedDiamondsWeight() == null ? BigDecimal.ZERO : existingProduct.getFixedDiamondsWeight());
-
         if(product.getIsActive() == null)
-            product.setIsActive(existingProduct.getIsActive());
+            product.setIsActive(Boolean.TRUE.equals(existingProduct.getIsActive()));
 
-        if(product.getDynamicDiamondsCount() < 0 || product.getFixedDiamondsCount() < 0)
-            return new ProductResponse(false,INVALID_DIAMONDS_COUNT,null);
+        String specificationError = ProductSpecification.validate(product);
 
-        if(product.getFixedDiamondsWeight().compareTo(BigDecimal.ZERO) < 0)
-            return new ProductResponse(false,INVALID_DIAMONDS_WEIGHT,null);
+        if(specificationError != null)
+            return new ProductResponse(false,specificationError,null);
 
-        if(product.getDescription() != null)
+        if(product.getDescription() != null){
+
             product.setDescription(product.getDescription().trim());
 
+            if(product.getDescription().length() > 15000)
+                return new ProductResponse(false,"תיאור המוצר אינו תקין.",null);
+        }
+
+        if(!validateSeo(product))
+            return new ProductResponse(false,"שדות הקידום אינם תקינים.",null);
+
         int rowsAffected = this.productDAO.updateProduct(product);
+
         if(rowsAffected == 0)
             return new ProductResponse(false,PRODUCT_UPDATE_FAILED,null);
 
@@ -204,21 +239,49 @@ public class ProductService {
     }
 
     public BasicResponse removeProductById(Long id){
+
         if(id == null || id <= 0)
             return new BasicResponse(false,INVALID_PRODUCT_ID);
 
         Product product = this.productDAO.getProductById(id);
+
         if(product == null)
             return new BasicResponse(false,PRODUCT_NOT_FOUND);
 
+        if(Boolean.FALSE.equals(product.getIsActive()))
+            return new BasicResponse(true,null);
+
         int rowsAffected = this.productDAO.removeProductById(id);
+
         if(rowsAffected == 0)
             return new BasicResponse(false,PRODUCT_DELETE_FAILED);
 
         return new BasicResponse(true,null);
     }
 
+    private boolean validateSeo(Product product){
+
+        if(product.getSeoTitle() != null){
+
+            product.setSeoTitle(product.getSeoTitle().trim());
+
+            if(product.getSeoTitle().length() > 255)
+                return false;
+        }
+
+        if(product.getSeoDescription() != null){
+
+            product.setSeoDescription(product.getSeoDescription().trim());
+
+            if(product.getSeoDescription().length() > 500)
+                return false;
+        }
+
+        return true;
+    }
+
     private boolean isValidProductName(String name){
+
         if(name == null || name.trim().isEmpty())
             return false;
 
@@ -226,6 +289,7 @@ public class ProductService {
     }
 
     private boolean isValidBaseSku(String baseSku){
+
         if(baseSku == null || baseSku.trim().isEmpty())
             return false;
 
@@ -235,10 +299,12 @@ public class ProductService {
             return false;
 
         String baseSkuRegex = "^[A-Z0-9]+(?:[-_][A-Z0-9]+)*$";
+
         return normalizedBaseSku.matches(baseSkuRegex);
     }
 
     private boolean isValidProductSlug(String slug){
+
         if(slug == null || slug.trim().isEmpty())
             return false;
 
@@ -248,6 +314,7 @@ public class ProductService {
             return false;
 
         String slugRegex = "^[a-z0-9]+(?:-[a-z0-9]+)*$";
+
         return normalizedSlug.matches(slugRegex);
     }
 }

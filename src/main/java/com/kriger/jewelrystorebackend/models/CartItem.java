@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 public class CartItem {
+
     private Long id;
     private ProductVariant variant;
     private int quantity = 1;
@@ -12,10 +13,16 @@ public class CartItem {
     private String sizeUnit;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+    private Long variantSizeId;
+    private ProductVariantSize variantSize;
 
     public CartItem() {}
 
-    public CartItem(Long id, ProductVariant variant, int quantity, String metalType, BigDecimal sizeValue, String sizeUnit, LocalDateTime createdAt, LocalDateTime updatedAt) {
+    public CartItem(Long id, ProductVariant variant, int quantity,
+                    String metalType, BigDecimal sizeValue,
+                    String sizeUnit, LocalDateTime createdAt,
+                    LocalDateTime updatedAt) {
+
         this.id = id;
         this.variant = variant;
         this.quantity = quantity;
@@ -88,5 +95,15 @@ public class CartItem {
 
     public void setUpdatedAt(LocalDateTime updatedAt) {
         this.updatedAt = updatedAt;
+    }
+
+    public Long getVariantSizeId() { return variantSizeId; }
+    public void setVariantSizeId(Long variantSizeId) {
+        this.variantSizeId = variantSizeId;
+    }
+
+    public ProductVariantSize getVariantSize() { return variantSize; }
+    public void setVariantSize(ProductVariantSize variantSize) {
+        this.variantSize = variantSize;
     }
 }

@@ -3,11 +3,13 @@ package com.kriger.jewelrystorebackend.dtos;
 import java.math.BigDecimal;
 
 public class AddCartItemRequestDTO {
+
     private Long variantId;
     private int quantity;
     private String metalType;
     private BigDecimal sizeValue;
     private String sizeUnit;
+    private Long variantSizeId;
 
     public AddCartItemRequestDTO() {
     }
@@ -58,5 +60,13 @@ public class AddCartItemRequestDTO {
 
     public void setSizeUnit(String sizeUnit) {
         this.sizeUnit = sizeUnit;
+    }
+
+    public Long getVariantSizeId() {
+        return variantSizeId;
+    }
+
+    public void setVariantSizeId(Long variantSizeId) {
+        this.variantSizeId = variantSizeId;
     }
 }
