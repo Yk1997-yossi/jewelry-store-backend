@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
 
@@ -52,6 +53,10 @@ public class CouponService {
         if(errorMessage != null)
             return new CouponResponse(false,errorMessage,null);
 
+        if(!isValidCouponDate(coupon.getValidFrom()) ||
+                !isValidCouponDate(coupon.getValidUntil()))
+            return new CouponResponse(false,"יש לבחור שעה תקינה וחד-משמעית לפי שעון ישראל.",null);
+
         coupon.setCode(normalizeCode(coupon.getCode()));
         coupon.setDiscountType(normalizeDiscountType(coupon.getDiscountType()));
 
@@ -80,6 +85,10 @@ public class CouponService {
 
         if(errorMessage != null)
             return new CouponResponse(false,errorMessage,null);
+
+        if(!isValidCouponDate(coupon.getValidFrom()) ||
+                !isValidCouponDate(coupon.getValidUntil()))
+            return new CouponResponse(false,"יש לבחור שעה תקינה וחד-משמעית לפי שעון ישראל.",null);
 
         Coupon existingCoupon = this.couponDAO.getCouponById(id);
 
@@ -192,15 +201,27 @@ public class CouponService {
         return null;
     }
 
+    private boolean isValidCouponDate(LocalDateTime dateTime){
+
+        if(dateTime == null)
+            return true;
+
+        return CouponDAO.COUPON_ZONE.getRules().getValidOffsets(dateTime).size() == 1;
+    }
+
     private boolean isValidCouponCode(String code){
-        return code != null && !code.isBlank() && normalizeCode(code).length() <= 50;
+
+        return code != null && !code.isBlank() &&
+                normalizeCode(code).length() <= 50;
     }
 
     private String normalizeCode(String code){
+
         return code.trim().toUpperCase(Locale.ROOT);
     }
 
     private String normalizeDiscountType(String discountType){
+
         return discountType == null ? null : discountType.trim().toUpperCase(Locale.ROOT);
     }
 }

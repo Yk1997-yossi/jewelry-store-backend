@@ -14,6 +14,7 @@ import static com.kriger.jewelrystorebackend.errors.CategoryErrors.*;
 
 @Service
 public class CategoryService {
+
     private final CategoryDAO categoryDAO;
 
     public CategoryService(CategoryDAO categoryDAO){
@@ -21,7 +22,9 @@ public class CategoryService {
     }
 
     public CategoryListResponse getAllCategories(){
+
         List<Category> categories = this.categoryDAO.getAllCategories();
+
         if(categories == null)
             return new CategoryListResponse(false,CATEGORY_FETCH_FAILED,null);
 
@@ -29,10 +32,12 @@ public class CategoryService {
     }
 
     public CategoryResponse getCategoryById(Long id){
+
         if(id == null || id <= 0)
             return new CategoryResponse(false,INVALID_CATEGORY_ID,null);
 
         Category category = this.categoryDAO.getCategoryById(id);
+
         if(category == null)
             return new CategoryResponse(false,CATEGORY_NOT_FOUND,null);
 
@@ -40,6 +45,7 @@ public class CategoryService {
     }
 
     public CategoryResponse addCategory(Category category){
+
         if(category == null)
             return new CategoryResponse(false,INVALID_CATEGORY_NAME,null);
 
@@ -53,16 +59,20 @@ public class CategoryService {
         category.setSlug(category.getSlug().trim().toLowerCase(Locale.ROOT));
 
         Category existingCategory = this.categoryDAO.getCategoryBySlug(category.getSlug());
+
         if(existingCategory != null)
             return new CategoryResponse(false,CATEGORY_SLUG_ALREADY_EXISTS,null);
 
         int rowsAffected = this.categoryDAO.addCategory(category);
+
         if(rowsAffected == 0)
             return new CategoryResponse(false,CATEGORY_ADD_FAILED,null);
 
         return new CategoryResponse(true,null,category);
     }
+
     public CategoryResponse updateCategory(Long id,Category category){
+
         if(id == null || id <= 0)
             return new CategoryResponse(false,INVALID_CATEGORY_ID,null);
 
@@ -73,6 +83,7 @@ public class CategoryService {
             return new CategoryResponse(false,INVALID_CATEGORY_SLUG,null);
 
         Category existingCategory = this.categoryDAO.getCategoryById(id);
+
         if(existingCategory == null)
             return new CategoryResponse(false,CATEGORY_NOT_FOUND,null);
 
@@ -80,6 +91,7 @@ public class CategoryService {
         category.setSlug(category.getSlug().trim().toLowerCase(Locale.ROOT));
 
         Category categoryWithSameSlug = this.categoryDAO.getCategoryBySlug(category.getSlug());
+
         if(categoryWithSameSlug != null && !id.equals(categoryWithSameSlug.getId()))
             return new CategoryResponse(false,CATEGORY_SLUG_ALREADY_EXISTS,null);
 
@@ -87,20 +99,28 @@ public class CategoryService {
         existingCategory.setSlug(category.getSlug());
 
         int rowsAffected = this.categoryDAO.updateCategory(existingCategory);
+
         if(rowsAffected == 0)
             return new CategoryResponse(false,CATEGORY_UPDATE_FAILED,null);
 
         return getCategoryById(id);
     }
+
     public BasicResponse removeCategoryById(Long id){
+
         if(id == null || id <= 0)
             return new BasicResponse(false,INVALID_CATEGORY_ID);
 
         Category category = this.categoryDAO.getCategoryById(id);
+
         if(category == null)
             return new BasicResponse(false,CATEGORY_NOT_FOUND);
 
         int rowsAffected = this.categoryDAO.removeCategoryById(id);
+
+        if(rowsAffected == -1)
+            return new BasicResponse(false,"לא ניתן למחוק קטגוריה שמשויכים אליה מוצרים.");
+
         if(rowsAffected == 0)
             return new BasicResponse(false,CATEGORY_DELETE_FAILED);
 
@@ -108,6 +128,7 @@ public class CategoryService {
     }
 
     private boolean isValidCategoryName(String name){
+
         if(name == null || name.trim().isEmpty())
             return false;
 
@@ -115,6 +136,7 @@ public class CategoryService {
     }
 
     private boolean isValidCategorySlug(String slug){
+
         if(slug == null || slug.trim().isEmpty())
             return false;
 
@@ -124,6 +146,7 @@ public class CategoryService {
             return false;
 
         String slugRegex = "^[a-z0-9]+(?:-[a-z0-9]+)*$";
+
         return normalizedSlug.matches(slugRegex);
     }
 }

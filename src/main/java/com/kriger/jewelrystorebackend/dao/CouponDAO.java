@@ -11,11 +11,15 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.sql.Timestamp;
 import java.sql.Types;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 
 @Repository
 public class CouponDAO {
+
+    public static final ZoneId COUPON_ZONE = ZoneId.of("Asia/Jerusalem");
 
     private final DataSource dataSource;
 
@@ -99,8 +103,8 @@ public class CouponDAO {
             ps.setString(1,coupon.getCode());
             ps.setString(2,coupon.getDiscountType());
             ps.setBigDecimal(3,coupon.getDiscountValue());
-            ps.setTimestamp(4,coupon.getValidFrom() == null ? null : Timestamp.valueOf(coupon.getValidFrom()));
-            ps.setTimestamp(5,coupon.getValidUntil() == null ? null : Timestamp.valueOf(coupon.getValidUntil()));
+            ps.setTimestamp(4,toTimestamp(coupon.getValidFrom()));
+            ps.setTimestamp(5,toTimestamp(coupon.getValidUntil()));
 
             if(coupon.getIsActive() == null)
                 ps.setNull(6,Types.BOOLEAN);
@@ -135,8 +139,8 @@ public class CouponDAO {
             ps.setString(1,coupon.getCode());
             ps.setString(2,coupon.getDiscountType());
             ps.setBigDecimal(3,coupon.getDiscountValue());
-            ps.setTimestamp(4,coupon.getValidFrom() == null ? null : Timestamp.valueOf(coupon.getValidFrom()));
-            ps.setTimestamp(5,coupon.getValidUntil() == null ? null : Timestamp.valueOf(coupon.getValidUntil()));
+            ps.setTimestamp(4,toTimestamp(coupon.getValidFrom()));
+            ps.setTimestamp(5,toTimestamp(coupon.getValidUntil()));
 
             if(coupon.getIsActive() == null)
                 ps.setNull(6,Types.BOOLEAN);
@@ -193,28 +197,30 @@ public class CouponDAO {
         coupon.setDiscountValue(rs.getBigDecimal("discount_value"));
 
         boolean isActive = rs.getBoolean("is_active");
+
         coupon.setIsActive(rs.wasNull() ? null : isActive);
 
-        Timestamp validFrom = rs.getTimestamp("valid_from");
-
-        if(validFrom != null)
-            coupon.setValidFrom(validFrom.toLocalDateTime());
-
-        Timestamp validUntil = rs.getTimestamp("valid_until");
-
-        if(validUntil != null)
-            coupon.setValidUntil(validUntil.toLocalDateTime());
-
-        Timestamp createdAt = rs.getTimestamp("created_at");
-
-        if(createdAt != null)
-            coupon.setCreatedAt(createdAt.toLocalDateTime());
-
-        Timestamp updatedAt = rs.getTimestamp("updated_at");
-
-        if(updatedAt != null)
-            coupon.setUpdatedAt(updatedAt.toLocalDateTime());
+        coupon.setValidFrom(toLocalDateTime(rs.getTimestamp("valid_from")));
+        coupon.setValidUntil(toLocalDateTime(rs.getTimestamp("valid_until")));
+        coupon.setCreatedAt(toLocalDateTime(rs.getTimestamp("created_at")));
+        coupon.setUpdatedAt(toLocalDateTime(rs.getTimestamp("updated_at")));
 
         return coupon;
+    }
+
+    private Timestamp toTimestamp(LocalDateTime dateTime){
+
+        if(dateTime == null)
+            return null;
+
+        return Timestamp.from(dateTime.atZone(COUPON_ZONE).toInstant());
+    }
+
+    private LocalDateTime toLocalDateTime(Timestamp timestamp){
+
+        if(timestamp == null)
+            return null;
+
+        return LocalDateTime.ofInstant(timestamp.toInstant(),COUPON_ZONE);
     }
 }
