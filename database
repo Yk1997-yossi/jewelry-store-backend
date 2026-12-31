@@ -1,13 +1,14 @@
+
 create table admins
 (
     id            bigint auto_increment
         primary key,
-    email         varchar(255)                        not null,
-    password_hash varchar(255)                        not null,
-    first_name    varchar(100)                        null,
-    last_name     varchar(100)                        null,
-    role          varchar(50) default 'ADMIN'         not null,
-    last_login    timestamp                           null,
+    email         varchar(255) not null,
+    password_hash varchar(255) not null,
+    first_name    varchar(100) null,
+    last_name     varchar(100) null,
+    role          varchar(50) default 'ADMIN' not null,
+    last_login    timestamp null,
     created_at    timestamp default CURRENT_TIMESTAMP null,
     updated_at    timestamp default CURRENT_TIMESTAMP null on update CURRENT_TIMESTAMP,
     constraint email
@@ -18,8 +19,8 @@ create table categories
 (
     id         bigint auto_increment
         primary key,
-    name       varchar(100)                        not null,
-    slug       varchar(100)                        not null,
+    name       varchar(100) not null,
+    slug       varchar(100) not null,
     created_at timestamp default CURRENT_TIMESTAMP null,
     updated_at timestamp default CURRENT_TIMESTAMP null on update CURRENT_TIMESTAMP,
     constraint slug
@@ -30,14 +31,14 @@ create table coupons
 (
     id             bigint auto_increment
         primary key,
-    code           varchar(50)                          not null,
-    discount_type  enum ('PERCENT', 'FIXED')            not null,
-    discount_value decimal(10, 2)                       not null,
-    valid_from     timestamp                            null,
-    valid_until    timestamp                            null,
-    is_active      tinyint(1) default 1                 null,
-    created_at     timestamp  default CURRENT_TIMESTAMP null,
-    updated_at     timestamp  default CURRENT_TIMESTAMP null on update CURRENT_TIMESTAMP,
+    code           varchar(50) not null,
+    discount_type  enum ('PERCENT', 'FIXED') not null,
+    discount_value decimal(10, 2) not null,
+    valid_from     timestamp null,
+    valid_until    timestamp null,
+    is_active      tinyint(1) default 1 null,
+    created_at     timestamp default CURRENT_TIMESTAMP null,
+    updated_at     timestamp default CURRENT_TIMESTAMP null on update CURRENT_TIMESTAMP,
     constraint code
         unique (code)
 );
@@ -46,11 +47,11 @@ create table customers
 (
     id            bigint auto_increment
         primary key,
-    email         varchar(255)                        not null,
-    first_name    varchar(100)                        null,
-    last_name     varchar(100)                        null,
-    phone         varchar(20)                         null,
-    password_hash varchar(255)                        null,
+    email         varchar(255) not null,
+    first_name    varchar(100) null,
+    last_name     varchar(100) null,
+    phone         varchar(20) null,
+    password_hash varchar(255) null,
     created_at    timestamp default CURRENT_TIMESTAMP null,
     updated_at    timestamp default CURRENT_TIMESTAMP null on update CURRENT_TIMESTAMP,
     constraint email
@@ -61,16 +62,16 @@ create table addresses
 (
     id             bigint auto_increment
         primary key,
-    customer_id    bigint                               not null,
-    city           varchar(100)                         not null,
-    street         varchar(150)                         not null,
-    house_number   varchar(20)                          not null,
-    zip_code       varchar(20)                          not null,
-    apartment      varchar(20)                          null,
-    delivery_notes text                                 null,
-    is_default     tinyint(1) default 0                 null,
-    created_at     timestamp  default CURRENT_TIMESTAMP null,
-    updated_at     timestamp  default CURRENT_TIMESTAMP null on update CURRENT_TIMESTAMP,
+    customer_id    bigint not null,
+    city           varchar(100) not null,
+    street         varchar(150) not null,
+    house_number   varchar(20) not null,
+    zip_code       varchar(20) not null,
+    apartment      varchar(20) null,
+    delivery_notes text null,
+    is_default     tinyint(1) default 0 null,
+    created_at     timestamp default CURRENT_TIMESTAMP null,
+    updated_at     timestamp default CURRENT_TIMESTAMP null on update CURRENT_TIMESTAMP,
     constraint addresses_ibfk_1
         foreign key (customer_id) references customers (id)
             on delete cascade
@@ -85,18 +86,23 @@ create table orders
         primary key,
     customer_id          bigint not null,
     coupon_id            bigint null,
-    idempotency_key      char(36) character set ascii collate ascii_bin null,
-    checkout_address_id  bigint null,
-    checkout_coupon_code varchar(50) null,
     total_price          decimal(10, 2) not null,
-    status               enum ('PENDING_PAYMENT', 'IN_PRODUCTION', 'SHIPPED', 'CANCELLED') default 'PENDING_PAYMENT' null,
+    status               enum (
+                             'PENDING_PAYMENT',
+                             'IN_PRODUCTION',
+                             'SHIPPED',
+                             'CANCELLED'
+                         ) default 'PENDING_PAYMENT' null,
     shipping_address     text not null,
     shipping_company     varchar(100) null,
     tracking_number      varchar(100) null,
     created_at           timestamp default CURRENT_TIMESTAMP null,
     updated_at           timestamp default CURRENT_TIMESTAMP null on update CURRENT_TIMESTAMP,
+    idempotency_key      char(36) collate ascii_bin null,
+    checkout_address_id  bigint null,
+    checkout_coupon_code varchar(50) null,
     constraint unique_order_customer_request
-        unique (customer_id,idempotency_key),
+        unique (customer_id, idempotency_key),
     constraint orders_ibfk_1
         foreign key (customer_id) references customers (id),
     constraint orders_ibfk_2
@@ -106,21 +112,21 @@ create table orders
 create index coupon_id
     on orders (coupon_id);
 
-create index customer_id
-    on orders (customer_id);
-
 create table payments
 (
     id             bigint auto_increment
         primary key,
-    order_id       bigint                                                          not null,
-    transaction_id varchar(255)                                                    null,
-    amount         decimal(10, 2)                                                  not null,
-    status         enum ('PENDING', 'SUCCESS', 'FAILED') default 'PENDING'         null,
-    error_code     varchar(50)                                                     null,
-    error_message  text                                                            null,
-    created_at     timestamp                             default CURRENT_TIMESTAMP null,
-    updated_at     timestamp                             default CURRENT_TIMESTAMP null on update CURRENT_TIMESTAMP,
+    order_id       bigint not null,
+    transaction_id varchar(255) null,
+    amount         decimal(10, 2) not null,
+    status         enum ('PENDING', 'SUCCESS', 'FAILED')
+        default 'PENDING' null,
+    error_code     varchar(50) null,
+    error_message  text null,
+    created_at     timestamp default CURRENT_TIMESTAMP null,
+    updated_at     timestamp default CURRENT_TIMESTAMP null on update CURRENT_TIMESTAMP,
+    constraint uq_payments_transaction_id
+        unique (transaction_id),
     constraint payments_ibfk_1
         foreign key (order_id) references orders (id)
             on delete cascade
@@ -131,36 +137,162 @@ create index order_id
 
 create table products
 (
-    id                     bigint auto_increment
+    id                    bigint auto_increment
         primary key,
-    category_id            bigint                                  not null,
-    base_sku               varchar(50)                             not null,
-    name                   varchar(150)                            not null,
-    slug                   varchar(150)                            not null,
-    description            text                                    null,
-    is_active              tinyint(1)    default 1                 null,
-    dynamic_diamonds_count int           default 0                 null,
-    fixed_diamonds_count   int           default 0                 null,
-    fixed_diamonds_weight  decimal(5, 2) default 0.00              null,
-    created_at             timestamp     default CURRENT_TIMESTAMP null,
-    updated_at             timestamp     default CURRENT_TIMESTAMP null on update CURRENT_TIMESTAMP,
+    category_id           bigint not null,
+    base_sku              varchar(50) not null,
+    name                  varchar(150) not null,
+    slug                  varchar(150) not null,
+    description           text null,
+    is_active             tinyint(1) default 1 null,
+    fixed_diamonds_count  int default 0 not null,
+    fixed_diamonds_weight decimal(7, 3) default 0.000 not null,
+    created_at            timestamp default CURRENT_TIMESTAMP null,
+    updated_at            timestamp default CURRENT_TIMESTAMP null on update CURRENT_TIMESTAMP,
+    diamond_type          varchar(20) null,
+    diamond_shape         varchar(60) null,
+    diamond_color         varchar(20) null,
+    diamond_clarity       varchar(30) null,
+    center_diamond_weight decimal(7, 3) null,
+    gold_weight_grams     decimal(7, 3) null,
+    diamond_details       varchar(500) null,
+    diamond_cut_grade     varchar(30) null,
+    includes_certificate  tinyint(1) default 0 not null,
+    certificate_issuer    varchar(150) null,
+    seo_title             varchar(255) null,
+    seo_description       varchar(500) null,
+
     constraint base_sku
         unique (base_sku),
+
     constraint slug
         unique (slug),
+
     constraint products_ibfk_1
-        foreign key (category_id) references categories (id)
+        foreign key (category_id) references categories (id),
+
+    constraint chk_product_certificate
+        check (
+            (includes_certificate = 0 and certificate_issuer is null)
+            or
+            (includes_certificate = 1
+             and certificate_issuer is not null
+             and char_length(trim(certificate_issuer)) > 0)
+        ),
+
+    constraint chk_product_enum_diamond_clarity
+        check (
+            diamond_clarity is null
+            or cast(diamond_clarity as char charset binary) in (
+                _utf8mb4'FL',
+                _utf8mb4'IF',
+                _utf8mb4'VVS1',
+                _utf8mb4'VVS2',
+                _utf8mb4'VS1',
+                _utf8mb4'VS2',
+                _utf8mb4'SI1',
+                _utf8mb4'SI2',
+                _utf8mb4'I1',
+                _utf8mb4'I2',
+                _utf8mb4'I3'
+            )
+        ),
+
+    constraint chk_product_enum_diamond_color
+        check (
+            diamond_color is null
+            or cast(diamond_color as char charset binary) in (
+                _utf8mb4'D', _utf8mb4'E', _utf8mb4'F', _utf8mb4'G',
+                _utf8mb4'H', _utf8mb4'I', _utf8mb4'J', _utf8mb4'K',
+                _utf8mb4'L', _utf8mb4'M', _utf8mb4'N', _utf8mb4'O',
+                _utf8mb4'P', _utf8mb4'Q', _utf8mb4'R', _utf8mb4'S',
+                _utf8mb4'T', _utf8mb4'U', _utf8mb4'V', _utf8mb4'W',
+                _utf8mb4'X', _utf8mb4'Y', _utf8mb4'Z', _utf8mb4'FANCY'
+            )
+        ),
+
+    constraint chk_product_enum_diamond_cut_grade
+        check (
+            diamond_cut_grade is null
+            or cast(diamond_cut_grade as char charset binary) in (
+                _utf8mb4'EXCELLENT',
+                _utf8mb4'VERY_GOOD',
+                _utf8mb4'GOOD',
+                _utf8mb4'FAIR',
+                _utf8mb4'POOR'
+            )
+        ),
+
+    constraint chk_product_enum_diamond_shape
+        check (
+            diamond_shape is null
+            or cast(diamond_shape as char charset binary) in (
+                _utf8mb4'ROUND',
+                _utf8mb4'OVAL',
+                _utf8mb4'PRINCESS',
+                _utf8mb4'CUSHION',
+                _utf8mb4'EMERALD',
+                _utf8mb4'ASSCHER',
+                _utf8mb4'RADIANT',
+                _utf8mb4'PEAR',
+                _utf8mb4'MARQUISE',
+                _utf8mb4'HEART',
+                _utf8mb4'BAGUETTE',
+                _utf8mb4'TRILLION',
+                _utf8mb4'OTHER'
+            )
+        ),
+
+    constraint chk_product_fixed_spec
+        check (
+            (
+                fixed_diamonds_count = 0
+                and fixed_diamonds_weight = 0
+                and diamond_type is null
+                and center_diamond_weight is null
+                and diamond_shape is null
+                and diamond_color is null
+                and diamond_clarity is null
+                and diamond_details is null
+                and diamond_cut_grade is null
+            )
+            or
+            (
+                fixed_diamonds_count > 0
+                and fixed_diamonds_weight > 0
+                and diamond_type is not null
+                and cast(diamond_type as char charset binary)
+                    in (_utf8mb4'NATURAL', _utf8mb4'LAB')
+                and (
+                    center_diamond_weight is null
+                    or (
+                        center_diamond_weight > 0
+                        and center_diamond_weight <= fixed_diamonds_weight
+                        and (
+                            fixed_diamonds_count <> 1
+                            or center_diamond_weight = fixed_diamonds_weight
+                        )
+                    )
+                )
+            )
+        ),
+
+    constraint chk_product_gold_weight
+        check (
+            gold_weight_grams is null
+            or gold_weight_grams > 0
+        )
 );
 
 create table product_media
 (
     id         bigint auto_increment
         primary key,
-    product_id bigint                                            not null,
-    url        varchar(512)                                      not null,
-    media_type enum ('IMAGE', 'VIDEO') default 'IMAGE'           null,
-    is_main    tinyint(1)              default 0                 null,
-    created_at timestamp               default CURRENT_TIMESTAMP null,
+    product_id bigint not null,
+    url        varchar(512) not null,
+    media_type enum ('IMAGE', 'VIDEO') default 'IMAGE' null,
+    is_main    tinyint(1) default 0 null,
+    created_at timestamp default CURRENT_TIMESTAMP null,
     constraint product_media_ibfk_1
         foreign key (product_id) references products (id)
             on delete cascade
@@ -173,46 +305,137 @@ create table product_variants
 (
     id               bigint auto_increment
         primary key,
-    product_id       bigint                              not null,
-    weight_per_stone decimal(5, 2)                       null,
-    total_carat      decimal(5, 2)                       null,
-    price            decimal(10, 2)                      not null,
-    stock_quantity   int       default 0                 not null,
+    product_id       bigint not null,
+    price            decimal(10, 2) not null,
+    stock_quantity   int default 0 not null,
     created_at       timestamp default CURRENT_TIMESTAMP null,
     updated_at       timestamp default CURRENT_TIMESTAMP null on update CURRENT_TIMESTAMP,
+    sku              varchar(64) not null,
+    gold_purity      int not null,
+    gold_color       varchar(20) not null,
+    size_unit        varchar(20) null,
+    made_to_order    tinyint(1) default 0 not null,
+    production_days  int null,
+    is_active        tinyint(1) default 1 not null,
+    version          bigint default 0 not null,
+
+    constraint uq_variant_metal
+        unique (product_id, gold_purity, gold_color),
+
+    constraint uq_variant_sku
+        unique (sku),
+
     constraint product_variants_ibfk_1
         foreign key (product_id) references products (id)
             on delete cascade,
-    constraint chk_product_variants_stock
-        check (stock_quantity >= 0),
+
     constraint chk_product_variants_price
         check (price >= 0),
-    constraint chk_product_variants_weight
-        check (weight_per_stone is null or weight_per_stone >= 0),
-    constraint chk_product_variants_carat
-        check (total_carat is null or total_carat >= 0)
+
+    constraint chk_product_variants_stock
+        check (stock_quantity >= 0),
+
+    constraint chk_variant_metal
+        check (
+            gold_purity in (9, 10, 14, 18, 21, 22, 24)
+            and cast(gold_color as char charset binary) in (
+                _utf8mb4'YELLOW',
+                _utf8mb4'WHITE',
+                _utf8mb4'ROSE'
+            )
+        ),
+
+    constraint chk_variant_production
+        check (
+            (made_to_order = false and production_days is null)
+            or
+            (
+                made_to_order = true
+                and production_days is not null
+                and production_days between 1 and 365
+            )
+        ),
+
+    constraint chk_variant_size
+        check (
+            size_unit is null
+            or (
+                cast(size_unit as char charset binary) in (
+                    _utf8mb4'ISR',
+                    _utf8mb4'EU',
+                    _utf8mb4'US',
+                    _utf8mb4'MM',
+                    _utf8mb4'CM'
+                )
+                and stock_quantity = 0
+            )
+        )
+);
+
+create table product_variant_sizes
+(
+    id             bigint auto_increment
+        primary key,
+    variant_id     bigint not null,
+    size_value     decimal(5, 2) not null,
+    stock_quantity int default 0 not null,
+    is_active      tinyint(1) default 1 not null,
+    version        bigint default 0 not null,
+
+    constraint uq_variant_size_pair
+        unique (id, variant_id),
+
+    constraint uq_variant_size_value
+        unique (variant_id, size_value),
+
+    constraint fk_sizes_variant
+        foreign key (variant_id) references product_variants (id),
+
+    constraint chk_size_stock
+        check (stock_quantity >= 0),
+
+    constraint chk_size_value
+        check (size_value > 0)
 );
 
 create table order_items
 (
-    id             bigint auto_increment
+    id                    bigint auto_increment
         primary key,
-    order_id       bigint                              not null,
-    variant_id     bigint                              not null,
-    quantity       int       default 1                 not null,
-    metal_type     varchar(50)                         null,
-    size_value     decimal(5, 2)                       null,
-    size_unit      varchar(20)                         null,
-    engraving_text varchar(255)                        null,
-    special_notes  text                                null,
-    selling_price  decimal(10, 2)                      not null,
-    goldsmith_cost decimal(10, 2)                      null,
-    created_at     timestamp default CURRENT_TIMESTAMP null,
+    order_id              bigint not null,
+    variant_id            bigint not null,
+    metal_type            varchar(50) null,
+    size_value            decimal(5, 2) null,
+    size_unit             varchar(20) null,
+    engraving_text        varchar(255) null,
+    special_notes         text null,
+    selling_price         decimal(10, 2) not null,
+    goldsmith_cost        decimal(10, 2) null,
+    created_at            timestamp default CURRENT_TIMESTAMP null,
+    quantity              int default 1 not null,
+    product_name          varchar(150) null,
+    variant_sku           varchar(64) null,
+    variant_specification varchar(1500) null,
+    stock_reserved        int not null,
+    production_days       int null,
+    variant_size_id       bigint null,
+
+    constraint fk_order_size_variant
+        foreign key (variant_size_id, variant_id)
+            references product_variant_sizes (id, variant_id),
+
     constraint order_items_ibfk_1
         foreign key (order_id) references orders (id)
             on delete cascade,
+
     constraint order_items_ibfk_2
-        foreign key (variant_id) references product_variants (id)
+        foreign key (variant_id) references product_variants (id),
+
+    constraint chk_order_stock_reserved
+        check (
+            stock_reserved >= 0
+            and stock_reserved <= quantity
+        )
 );
 
 create index order_id
@@ -221,9 +444,6 @@ create index order_id
 create index variant_id
     on order_items (variant_id);
 
-create index product_id
-    on product_variants (product_id);
-
 create index category_id
     on products (category_id);
 
@@ -231,11 +451,13 @@ create table shopping_cart
 (
     id          bigint auto_increment
         primary key,
-    customer_id bigint                              not null,
+    customer_id bigint not null,
     created_at  timestamp default CURRENT_TIMESTAMP null,
     updated_at  timestamp default CURRENT_TIMESTAMP null on update CURRENT_TIMESTAMP,
+
     constraint unique_shopping_cart_customer
         unique (customer_id),
+
     constraint shopping_cart_ibfk_1
         foreign key (customer_id) references customers (id)
             on delete cascade
@@ -243,22 +465,32 @@ create table shopping_cart
 
 create table cart_items
 (
-    id         bigint auto_increment
+    id              bigint auto_increment
         primary key,
-    cart_id    bigint                              not null,
-    variant_id bigint                              not null,
-    quantity   int       default 1                 not null,
-    metal_type varchar(50)                         null,
-    size_value decimal(5, 2)                       null,
-    size_unit  varchar(20)                         null,
-    created_at timestamp default CURRENT_TIMESTAMP null,
-    updated_at timestamp default CURRENT_TIMESTAMP null on update CURRENT_TIMESTAMP,
+    cart_id         bigint not null,
+    variant_id      bigint not null,
+    metal_type      varchar(50) null,
+    size_value      decimal(5, 2) null,
+    size_unit       varchar(20) null,
+    created_at      timestamp default CURRENT_TIMESTAMP null,
+    updated_at      timestamp default CURRENT_TIMESTAMP null on update CURRENT_TIMESTAMP,
+    quantity        int default 1 not null,
+    variant_size_id bigint null,
+
     constraint cart_items_ibfk_1
         foreign key (cart_id) references shopping_cart (id)
             on delete cascade,
+
     constraint cart_items_ibfk_2
         foreign key (variant_id) references product_variants (id)
-            on delete cascade
+            on delete cascade,
+
+    constraint fk_cart_size_variant
+        foreign key (variant_size_id, variant_id)
+            references product_variant_sizes (id, variant_id),
+
+    constraint chk_cart_items_quantity
+        check (quantity > 0)
 );
 
 create index cart_id
@@ -266,6 +498,3 @@ create index cart_id
 
 create index variant_id
     on cart_items (variant_id);
-
-
-
