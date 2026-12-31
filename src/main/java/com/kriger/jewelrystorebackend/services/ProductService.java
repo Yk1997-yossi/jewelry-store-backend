@@ -13,8 +13,11 @@ import com.kriger.jewelrystorebackend.utils.ProductSpecification;
 import org.springframework.stereotype.Service;
 
 import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 import static com.kriger.jewelrystorebackend.errors.ProductErrors.*;
 
@@ -42,14 +45,35 @@ public class ProductService {
         if(productList == null)
             return new ProductListResponse(false,DATABASE_ERROR,null);
 
-        for(int i = 0; i < productList.size(); i++){
+        List<Long> productIds = new ArrayList<>();
 
-            List<Media> mediaList = this.mediaDAO.getMediaListByProductId(productList.get(i).getId());
+        for(Product product : productList){
+            productIds.add(product.getId());
+        }
 
-            if(mediaList == null)
-                return new ProductListResponse(false,DATABASE_ERROR,null);
+        List<Media> mediaList = this.mediaDAO.getMediaListByProductIds(productIds);
 
-            productList.get(i).setMediaList(mediaList);
+        if(mediaList == null)
+            return new ProductListResponse(false,DATABASE_ERROR,null);
+
+        Map<Long,List<Media>> mediaByProduct = new HashMap<>();
+
+        for(Media media : mediaList){
+
+            if(!mediaByProduct.containsKey(media.getProductId()))
+                mediaByProduct.put(media.getProductId(),new ArrayList<>());
+
+            mediaByProduct.get(media.getProductId()).add(media);
+        }
+
+        for(Product product : productList){
+
+            List<Media> productMedia = mediaByProduct.get(product.getId());
+
+            if(productMedia == null)
+                productMedia = new ArrayList<>();
+
+            product.setMediaList(productMedia);
         }
 
         return new ProductListResponse(true,null,productList);

@@ -86,7 +86,9 @@ public class OrderDAO {
         String cartItemsSql = "SELECT id,variant_id,quantity,metal_type,size_value,size_unit,variant_size_id " +
                 "FROM cart_items WHERE cart_id=? FOR UPDATE";
 
-        String couponSql = "SELECT code,discount_type,discount_value,is_active,valid_from,valid_until " +
+        String couponSql = "SELECT code,discount_type,discount_value,is_active," +
+                "(valid_from IS NULL OR valid_from <= CURRENT_TIMESTAMP) AS has_started," +
+                "(valid_until IS NULL OR valid_until > CURRENT_TIMESTAMP) AS not_expired " +
                 "FROM coupons WHERE id=? FOR UPDATE";
 
         String clearCartSql = "DELETE FROM cart_items WHERE cart_id=?";
@@ -180,17 +182,13 @@ public class OrderDAO {
 
                         try(ResultSet rs = ps.executeQuery()){
 
-                            java.time.LocalDateTime now = java.time.LocalDateTime.now();
-
                             if(!rs.next() ||
                                     !rs.getBoolean("is_active") ||
                                     !Objects.equals(order.getCoupon().getCode(),rs.getString("code")) ||
                                     !Objects.equals(order.getCoupon().getDiscountType(),rs.getString("discount_type")) ||
                                     !sameDecimal(order.getCoupon().getDiscountValue(),rs.getBigDecimal("discount_value")) ||
-                                    (rs.getTimestamp("valid_from") != null &&
-                                            now.isBefore(rs.getTimestamp("valid_from").toLocalDateTime())) ||
-                                    (rs.getTimestamp("valid_until") != null &&
-                                            !now.isBefore(rs.getTimestamp("valid_until").toLocalDateTime()))){
+                                    !rs.getBoolean("has_started") ||
+                                    !rs.getBoolean("not_expired")){
 
                                 connection.rollback();
                                 return null;
@@ -522,6 +520,11 @@ public class OrderDAO {
                         ? " AND customer_id = ?"
                         : " AND idempotency_key IS NOT NULL AND created_at <= TIMESTAMPADD(MINUTE,?,CURRENT_TIMESTAMP)");
 
+        String cancelPaymentSql = "UPDATE payments SET status = 'FAILED'," +
+                "error_code = 'ORDER_CANCELLED'," +
+                "error_message = 'Order was cancelled before payment completion.' " +
+                "WHERE order_id = ? AND status = 'PENDING'";
+
         String restoreStockSql = "UPDATE product_variants pv JOIN " +
                 "(SELECT variant_id,SUM(stock_reserved) AS total_quantity FROM order_items " +
                 "WHERE order_id = ? AND stock_reserved > 0 AND variant_size_id IS NULL " +
@@ -539,6 +542,7 @@ public class OrderDAO {
             connection.setAutoCommit(false);
 
             try(PreparedStatement cancelPs = connection.prepareStatement(cancelOrderSql);
+                PreparedStatement paymentPs = connection.prepareStatement(cancelPaymentSql);
                 PreparedStatement stockPs = connection.prepareStatement(restoreStockSql);
                 PreparedStatement sizePs = connection.prepareStatement(restoreSizeSql)){
 
@@ -554,6 +558,9 @@ public class OrderDAO {
                     connection.rollback();
                     return false;
                 }
+
+                paymentPs.setLong(1,orderId);
+                paymentPs.executeUpdate();
 
                 stockPs.setLong(1,orderId);
                 stockPs.executeUpdate();

@@ -150,8 +150,12 @@ public class ProductVariantDAO {
             return ps.executeUpdate();
 
         }catch(SQLException e){
+
+            if(e.getErrorCode()==1062)
+                return -1;
+
             e.printStackTrace();
-            return 0;
+            return -2;
         }
     }
 

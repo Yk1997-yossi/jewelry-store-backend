@@ -150,8 +150,14 @@ public class ProductVariantService {
 
         int rowsAffected = this.productVariantDAO.updateVariant(variant);
 
+        if(rowsAffected == -1)
+            return new ProductVariantResponse(false,"כבר קיימת גרסה עם מק״ט או מפרט זהב זה.",null);
+
+        if(rowsAffected == -2)
+            return new ProductVariantResponse(false,VARIANT_UPDATE_FAILED,null);
+
         if(rowsAffected == 0)
-            return new ProductVariantResponse(false,"עדכון הגרסה נכשל או שהמלאי השתנה. יש לטעון מחדש.",null);
+            return new ProductVariantResponse(false,"הגרסה השתנתה או אינה קיימת יותר. יש לטעון אותה מחדש.",null);
 
         return getVariantById(variant.getId());
     }
